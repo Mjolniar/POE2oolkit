@@ -1598,14 +1598,15 @@ function plan(rows, needs, open) {
     }
     const x = add.get(g);
     if (x) { score += x.score; why.push(...x.why); look.push(...x.look); }
-    if (g.guideUnique && !g.isGuideUnique) { score += 12; why.push('The guide uses ' + g.guideUnique); look.push(g.guideUnique); }
+    if (g.guideUnique && !g.isGuideUnique) { score += 12; why.push('The guide uses ' + g.guideUnique); look.unshift(g.guideUnique); }
     if (g.grade != null && !g.guideUnique) {
       score += (100 - g.grade) * 0.6;
       if (g.grade < 75) why.push(g.grade + '% of the guide item');
     }
     // The single resistances the row names. A total they reach together is not named.
+    const keys = new Map(), miss = (m) => { const t = FLAG.has(m.key) ? labelOf(m.key) : labelOf(m.key) + ' ' + put(m.key, m.want) + (m.have ? ' (worn ' + put(m.key, m.have) + ')' : ''); keys.set(t, m.key); return t; }; // keys: line of the row -> its stat
     const singles = () => ELE.reduce((n, e) => n + +((look.map((t) => t.startsWith(labelOf('res_' + e) + ' ') && / (\d+)%/.exec(t)).find(Boolean) || [])[1] || 0), 0);
-    for (const m of g.grade >= FULL ? [] : g.miss.slice(0, 3)) if (!look.some((t) => t.startsWith(labelOf(m.key) + ' '))) if (m.key !== 'res_ele' || m.want > singles()) look.push(FLAG.has(m.key) ? labelOf(m.key) : labelOf(m.key) + ' ' + put(m.key, m.want) + (m.have ? ' (worn ' + put(m.key, m.have) + ')' : ''));
+    for (const m of g.grade >= FULL ? [] : g.miss.slice(0, 3)) if (!look.some((t) => t.startsWith(labelOf(m.key) + ' '))) if (m.key !== 'res_ele' || m.want > singles()) look.push(miss(m));
     if (g.grade == null && !g.guideUnique) score += g.miss.length * 8;
     if (g.dead && g.dead.length) { score += Math.min(24, g.dead.length * 8); why.push('Unused line' + (g.dead.length > 1 ? 's' : '') + ': ' + g.dead.join(', ')); }
     if (g.weak.length) {
@@ -1619,6 +1620,8 @@ function plan(rows, needs, open) {
     if (g.buildUnique || g.isGuideUnique || g.dep || g.keep || (g.goals && g.goals.length)) score *= 0.3; // a unique the build names stays, and so does a dependency. A jewel of the goals is a step of its own
     else if (g.settled && !(x && x.score)) score *= 0.6;
     order.push({ slot: g.slot, idx: g.idx, label: g.label, name: g.name, score: round(score), why: [...new Set(why.concat(x ? x.guess : []))].slice(0, 3).join('. '), look: g.keep ? [] : [...new Set(look)].slice(0, 4), fixes: g.fixes, ...(g.place ? { place: g.place } : {}), ...(g.keep ? { keep: true } : {}) });
+    const named = order[order.length - 1].look.slice(0, NAMED).filter((t) => keys.has(t)).map((t) => keys.get(t));
+    if (named.length) order[order.length - 1].named = named;
   }
   order.sort((p, q) => q.score - p.score);
   return { order, short, from: needs ? (needs.resFrom || needs.attrFrom || null) : null, nodes, ...(open ? { unread: guess } : null) };
@@ -1652,6 +1655,7 @@ const five = (n) => Math.max(5, Math.floor(n / 5) * 5);
 // the gems need, movement speed on boots, damage and attack rate on a weapon) and asks for some of the guide's
 // other stats. Result: { url, text, body, asks, warn }. asks: the filters, one text for each: ['Strength 23 or more']. warn: what a replacement of this
 // piece breaks, and the part of a need the filters do not ask for, or null. Listings are instant buyout, cheapest first.
+const NAMED = 2; // the lines of a row that stand in its step ("Look for: ...")
 const RES_ASK = 45, ATTR_ASK = 40; // the most a search asks of one piece: about one top modifier
 const heaviest = (stats, build) => Object.entries(stats).map(([k, v]) => [k, v, weightOf(build, k) * v]).filter((x) => x[2] > 0).sort((x, y) => y[2] - x[2]); // [[key, value, weight]]
 // The trade category of an item class of the guide.
@@ -1676,11 +1680,29 @@ function searchPlace(build, phase, o, slot, worn) {
   const list = phase && stageGear.placesOf(build, phase);
   if (!list) return null;
   if (o.place || slot !== o.slot) return list.find((x) => x.place === (o.place || o.slot)) || null;
+  const row = o.asked && o.asked.place && list.find((x) => x.place === o.asked.place && x.slot === slot); // the guide item the row of the table shows
+  if (row) return row;
   return worn ? placeFor(build, phase, slot, worn) : slot === 'ring' && o.idx ? list.find((x) => x.slot === slot && x.idx === o.idx) || placeFor(build, phase, slot) : placeFor(build, phase, slot);
 }
 const idOf = (key, own) => (/^pseudo\./.test(STAT_ID[key] || '') || !own[key] ? [STAT_ID[key]].filter(Boolean) : own[key]);
+// The most a search asks of a line the row names: the lowest roll of the best tier at this level. Infinity: the tiers are not known.
+const reachMaps = new Map();
+function reachOf(cls, key, level) {
+  if (!reachMaps.has(cls)) {
+    const out = new Map();
+    for (const type of Object.keys(craftData.data().bases)) if (classOfType(type) === cls) for (const m of craftData.pool(type)) if (m.side !== 'c') for (const t of m.tiers || []) {
+      let i = 0;
+      for (const s of eng.statsFromLine(m.name.replace(/#/g, () => ((t.r || [])[i++] || [0])[0]))) out.set(s.key, (out.get(s.key) || []).concat([[t.lvl, s.value]]));
+    }
+    reachMaps.set(cls, out);
+  }
+  const list = (reachMaps.get(cls).get(key) || []).filter(([lvl, v]) => lvl <= (level || 100) && v > 0);
+  return list.length ? Math.max(...list.map((x) => x[1])) : Infinity;
+}
+// The stats of a piece without the part a catalyst adds: a listing has none, and the same catalyst works on it.
+const bareStats = (item, build) => itemStats(Object.assign({}, item, { mods: (item.mods || []).map((m) => (m.raise ? Object.assign({}, m, { text: m.shownText || m.text }) : m)) }), build).stats;
 // The side of each stat key on an item class: 's' suffix, 'p' prefix, 'ps' both.
-const sideMaps = new Map(), SUFFIXES = 3; // suffixes an item can have
+const sideMaps = new Map(), SUFFIXES = 3, PREFIXES = 3; // suffixes and prefixes an item can have
 function sidesOf(cls) {
   if (!sideMaps.has(cls)) {
     const out = new Map();
@@ -1689,10 +1711,11 @@ function sidesOf(cls) {
   }
   return sideMaps.get(cls);
 }
-// What the row of a place names for its next piece: { ele: the elements, total: the figure for the three together, 0 without one }. plan: the result of plan(). fix: the resistance step, { el, slot, idx }.
+// What the row of a place names for its next piece: { ele: the elements, total: the figure for the three together, 0 without one, place: the guide item the row is
+// compared with, named: the stats of the guide item in its step }. plan: the result of plan(). fix: the resistance step, { el, slot, idx }.
 function askedIn(plan, slot, idx, fix) {
   const x = ((plan && plan.order) || []).find((y) => y.slot === slot && y.idx === (idx || 0)), look = (x && x.look) || [], of = (k) => look.find((t) => t.startsWith(labelOf(k) + ' ')) || '', here = fix && fix.slot === slot && (fix.idx || 0) === (idx || 0);
-  return { ele: ELE.filter((e) => of('res_' + e) || (here && fix.el === e)), total: +(/ (\d+)%/.exec(of('res_ele')) || [])[1] || 0 };
+  return { ele: ELE.filter((e) => of('res_' + e) || (here && fix.el === e)), total: +(/ (\d+)%/.exec(of('res_ele')) || [])[1] || 0, place: (x && x.place) || '', named: (x && x.named) || [] };
 }
 // A stage with items: the class of the guide item of the place counts. slot can be a place of the other weapon set (weapon4, offhand3). idx: the place of a ring,
 // it counts when no ring is worn there: else the ring of the guide counts that the worn one comes closest to.
@@ -1704,6 +1727,9 @@ function search(o) {
   const said = [], asks = [];
   // One filter: in the line of the search, and as a text of its own.
   const say = (label, min) => { said.push(label + ' ' + min + '+'); asks.push(label.charAt(0).toUpperCase() + label.slice(1) + ' ' + min + ' or more'); };
+  const cls = (at && at.cls) || (worn && worn.itemClass) || PIECE_CLASS[slot], named = o.asked && o.asked.named && !w.unique ? o.asked.named.filter((k) => w.stats[k] > 0) : [];
+  const nameAsk = (k) => (named.includes(k) ? Math.max(1, Math.floor(Math.min(w.stats[k], reachOf(cls, k, level)))) : 0); // what the row asks of a stat, 0 for one it does not name
+  const unasked = (used) => { for (const k of named) if (k !== 'res_ele' && !used(k)) warns.push(labelOf(k) + ' is not in the search'); };
   const C = (needs && needs.ledger) || null;
   const warns = [worn ? depOf(slot, worn, needs) : null, worn && isKept(goalsOf(build), slot, worn.name) ? 'The goals of this build keep ' + worn.name : null].filter(Boolean);
   // The part of an attribute of the worn piece that the search does not ask for.
@@ -1737,14 +1763,24 @@ function search(o) {
     // Attributes the worn weapon gives and the gems need.
     const held = worn ? without(needs, worn, true) : {}, wa = attrOf(st), filters = keyFilters.slice(), used = new Set(ATTR);
     if (held.attrs) for (const k of ATTR) {
-      const gap = Math.ceil(floorOf(needs, k) - (held.attrs.have[k] || 0)), ask = sureAttrs(needs) ? gap : Math.min(gap, wa[k]);
+      const gap = Math.ceil(floorOf(needs, k) - (held.attrs.have[k] || 0)), ask = Math.max(sureAttrs(needs) ? gap : Math.min(gap, wa[k]), nameAsk(k));
       less(k, wa[k], ask);
-      if (!(ask > 0) || !(wa[k] > 0)) continue;
+      if (!(ask > 0) || !(wa[k] > 0 || nameAsk(k))) continue;
       filters.push({ id: STAT_ID[k], value: { min: Math.min(ATTR_ASK, ask) } });
       say(labelOf(k).toLowerCase(), Math.min(ATTR_ASK, ask));
       if (ask > ATTR_ASK) warns.push(labelOf(k) + ': ' + ask + ' needed from this piece, the search asks for ' + ATTR_ASK);
     }
-    query.stats.push({ type: 'and', filters });
+    // The lines the step of the row names.
+    const groups = [];
+    for (const k of named) {
+      const ids = k === 'lvl_skill' ? [] : idOf(k, own), min = nameAsk(k), f = ids.map((id) => ({ id, value: { min } }));
+      if (!ids.length || (ATTR.includes(k) ? filters.some((x) => x.id === STAT_ID[k]) : used.has(k))) continue;
+      used.add(k);
+      if (f.length > 1) groups.push({ type: 'count', value: { min: 1 }, filters: f }); else filters.push(...f);
+      say(labelOf(k).toLowerCase(), min);
+    }
+    unasked((k) => k === 'lvl_skill' || (ATTR.includes(k) ? filters.some((f) => f.id === STAT_ID[k]) : used.has(k)));
+    query.stats.push({ type: 'and', filters }, ...groups);
     // A build with the lines of its profile: two of them, at a part of the lowest roll worth a buy.
     if (at ? !d : byProfile(build)) {
       const some = [], mark = asks.length, n = said.length;
@@ -1759,7 +1795,7 @@ function search(o) {
   const must = keyFilters.slice(), some = [], took = [], free = []; // took and free: what stands in must and in some, for the limit of the suffixes
   const used = new Set(must.map((f) => f.id)), sides = sidesOf((at && at.cls) || (worn && worn.itemClass) || PIECE_CLASS[slot]), ofSuffix = (key) => sides.get(key === 'res_ele' ? 'res_fire' : key) === 's'; // an empty hand with no place in the stage has no class: no line counts as a suffix there
   const ws = worn ? itemStats(worn, build).stats : {};
-  const wf = fold(ws, asSlot(slot, worn), build);
+  const wf = fold(ws, asSlot(slot, worn), build), wb = worn ? bareStats(worn, build) : {}, bf = fold(wb, asSlot(slot, worn), build); // wb and bf: without the catalyst
   const sure = sureAttrs(needs);
   const ctx = worn ? without(needs, worn, true) : (needs ? { res: needs.res || undefined, attrs: needs.attrs ? { need: needs.attrs.need, have: Object.fromEntries(ATTR.map((k) => [k, mostOf(needs.attrs, k)])) } : undefined } : {});
   // A line with several stat numbers: one of them will do. It is a group of its own next to the others.
@@ -1774,7 +1810,7 @@ function search(o) {
     say(label || labelOf(key).toLowerCase(), min);
     if (list === must) took.push({ key, min, label, ids, f, group, said: said[said.length - 1], asked: asks[asks.length - 1] }); else free.push(key);
   };
-  if (ws.life > 0 && !build.noLife) add(must, 'life', five(ws.life * 0.9));
+  if (ws.life > 0 && !build.noLife) add(must, 'life', Math.max(five(wb.life * 0.9), nameAsk('life')));
   // Resistances: what the character is short of with this piece off, up to the best roll of the level. The row of the gear table names the same figure (plan).
   const wr = resOf(ws), row = o.asked || null;
   if (ctx.res) {
@@ -1789,7 +1825,7 @@ function search(o) {
   } else if (wr.fire + wr.cold + wr.lightning > 0) add(must, 'res_ele', five((wr.fire + wr.cold + wr.lightning) * 0.8));
   if (ctx.attrs) {
     const wa = attrOf(ws);
-    for (const k of ATTR) { const gap = floorOf(needs, k) - (ctx.attrs.have[k] || 0), ask = Math.ceil(sure ? gap : Math.min(gap, wa[k])); less(k, wa[k], ask); add(must, k, Math.min(ATTR_ASK, ask)); if (ask > ATTR_ASK) warns.push(labelOf(k) + ': ' + ask + ' needed from this piece, the search asks for ' + ATTR_ASK); }
+    for (const k of ATTR) { const gap = floorOf(needs, k) - (ctx.attrs.have[k] || 0), ask = Math.max(Math.ceil(sure ? gap : Math.min(gap, wa[k])), nameAsk(k)); less(k, wa[k], ask); add(must, k, Math.min(ATTR_ASK, ask)); if (ask > ATTR_ASK) warns.push(labelOf(k) + ': ' + ask + ' needed from this piece, the search asks for ' + ATTR_ASK); }
   }
   // The off-hand of a spell or minion build keeps its Energy Shield.
   const es = kind === 'offhand' && build.levelKeys && worn ? parseInt(String((worn.props || {})['Energy Shield'] || '').replace(/,/g, ''), 10) || 0 : 0;
@@ -1804,13 +1840,21 @@ function search(o) {
   }
   if (slot === 'boots' && ws.ms > 0) add(must, 'ms', ws.ms);
   // A belt: the charm slots the worn charms need, past the ones from quests, passives and other gear.
-  if (slot === 'belt' && C && ws.charm_slots > 0) {
-    const t = ledger.totals(C);
-    if (t.charmSlots != null) add(must, 'charm_slots', Math.min(2, Math.max(0, t.charms - (t.charmSlots - ws.charm_slots))), 'charm slots');
+  if (slot === 'belt' && C) {
+    const t = ledger.totals(C), own = ws.charm_slots || 0;
+    if (t.charmSlots != null && (own > 0 || t.charms > t.charmSlots)) add(must, 'charm_slots', Math.min(2, Math.max(0, t.charms - (t.charmSlots - own))), 'charm slots');
   }
   // Skill levels and Spirit the worn piece has are kept.
   const lvKey = LEVEL_ID[styleOf(build)] || 'lvl_melee';
-  if (build.levelKeys) { for (const k of build.levelKeys) if (ws[k] > 0) add(must, k, ws[k]); } else if (wf.lvl_skill > 0 && ws[lvKey] > 0) add(must, lvKey, ws[lvKey], 'skill levels');
+  if (build.levelKeys) { for (const k of build.levelKeys) if (ws[k] > 0) add(must, k, ws[k]); } else if (wf.lvl_skill > 0 && ws[lvKey] > 0) add(must, lvKey, Math.max(ws[lvKey], nameAsk('lvl_skill')), 'skill levels');
+  // The lines the step of the row names.
+  for (const k of named) {
+    if (k === 'res_ele' || used.has(k)) continue;
+    if (k !== 'lvl_skill') add(must, k, nameAsk(k));
+    else if (!build.levelKeys) add(must, lvKey, nameAsk(k), 'skill levels');
+    else if (Object.keys(w.levels).length === 1) add(must, Object.keys(w.levels)[0], Object.values(w.levels)[0]);
+  }
+  const met = took.some((x) => named.includes(x.key) || (named.includes('lvl_skill') && /^lvl_/.test(x.key)));
   // Spirit: with the reserved Spirit known, the part a reserved skill needs.
   const spi = C ? ledger.totals(C).spirit : null, held = spi && spi.reserved != null ? Math.max(0, spi.reserved - (spi.total - (ws.spirit || 0))) : 0;
   if (ws.spirit > 0 && !((worn.props || {}).Spirit)) add(must, 'spirit', Math.min(ws.spirit, Math.max(held, five(ws.spirit * 0.8))));
@@ -1819,18 +1863,23 @@ function search(o) {
   const covers = !w.lines.length && /^(offhand|quiver)$/.test(kind) && (build.levelKeys || styleOf(build) === 'ranged') ? wf : w.stats;
   for (const [k, v] of heaviest(covers, build)) {
     if (kept >= 3 || k === 'res_ele' || k === 'lvl_skill' || used.has(k) || !idOf(k, own).length || !(weightOf(build, k) > DEAD_WEIGHT) || !((wf[k] || 0) >= v * 0.75)) continue;
-    add(must, k, wf[k] >= 10 ? five(wf[k] * 0.8) : Math.max(1, Math.floor(wf[k] * 0.8)));
+    { const v = bf[k] || wf[k]; add(must, k, v >= 10 ? five(v * 0.8) : Math.max(1, Math.floor(v * 0.8))); }
     kept++;
   }
   // More suffixes than an item can have: the ones the row does not name stand with the other stats, of which a part will do. A worn piece with every figure shows
   // that one item can have them: all of them stay.
-  const head = keyLines.filter((l) => ofSuffix(l.parts[0].key)).length, rank = (x) => (/^res_/.test(x.key) ? (row && !row.ele.includes(x.key.slice(4)) && x.key !== 'res_ele' ? 3 : 1) : ATTR.includes(x.key) ? 0 : /^lvl_/.test(x.key) ? 2 : 4);
+  const head = keyLines.filter((l) => ofSuffix(l.parts[0].key)).length, byName = (x) => named.includes(x.key) || (named.includes('lvl_skill') && /^lvl_/.test(x.key)), rank = (x) => (byName(x) || (row && /^res_/.test(x.key) && (x.key === 'res_ele' || row.ele.includes(x.key.slice(4)))) ? 0 : x.key === 'life' || ATTR.includes(x.key) ? 1 : /^res_/.test(x.key) ? (row ? 3 : 2) : /^lvl_/.test(x.key) ? 2 : 4);
   const all = took.filter((x) => ofSuffix(x.key)), has = Object.assign({}, ws, attrOf(ws), { res_ele: wr.fire + wr.cold + wr.lightning, res_fire: wr.fire, res_cold: wr.cold, res_lightning: wr.lightning, res_chaos: wr.chaos }), real = !!all.length && all.every((x) => x.min <= (has[x.key] || 0)), ends = (real ? [] : all).sort((x, y) => rank(x) - rank(y) || (rank(x) === rank(y) && /^res_/.test(x.key) ? y.min - x.min : 0)), over = ends.slice(Math.max(0, SUFFIXES - head));
+  // The same for the prefixes.
+  const heads = keyLines.filter((l) => sides.get(l.parts[0].key) === 'p').length, fronts = took.filter((x) => sides.get(x.key) === 'p');
+  if (!fronts.every((x) => x.min <= (has[x.key] || 0))) over.push(...fronts.sort((x, y) => rank(x) - rank(y)).slice(Math.max(0, PREFIXES - heads)));
   for (const x of over) {
     if (x.group) either.splice(either.indexOf(x.group), 1); else for (const f of x.f) must.splice(must.indexOf(f), 1);
     said.splice(said.indexOf(x.said), 1); asks.splice(asks.indexOf(x.asked), 1);
     used.delete(x.key); x.ids.forEach((id) => used.delete(id));
+    if (ATTR.includes(x.key)) warns.push(labelOf(x.key) + ': ' + x.min + ' needed from this piece, it is not in the search. It has to come from another piece');
   }
+  unasked((k) => (k === 'lvl_skill' ? took.some((x) => /^lvl_/.test(x.key)) : used.has(k)));
   // the guide's other stats, the heaviest first
   const rest = heaviest(w.stats, build).filter(([k]) => k !== 'res_ele' && !used.has(k) && !(k === 'lvl_skill' && used.has(lvKey))).slice(0, 5);
   const mark = said.length;
@@ -1842,8 +1891,8 @@ function search(o) {
     else if (k === 'lvl_skill') add(some, lvKey, Math.max(1, v - 1), 'skill levels');
     else add(some, k, partial(v));
   }
-  // The part that will do is one an item can have next to the suffixes it must have.
-  const count = said.length - mark, need = Math.min(count >= 3 ? 2 : count ? 1 : 0, real ? 2 : free.filter((k) => !ofSuffix(k)).length + Math.max(0, SUFFIXES - head - ends.length));
+  // The part that will do is one an item can have next to the suffixes it must have. With the lines the row names in the search, none of the others is asked.
+  const count = said.length - mark, need = met && !lacking.length ? 0 : Math.min(count >= 3 ? 2 : count ? 1 : 0, real ? 2 : free.filter((k) => !ofSuffix(k)).length + Math.max(0, SUFFIXES - head - ends.length));
   if (!need) { some.length = 0; said.length = asks.length = mark; }
   const lines = said.length - mark;
   const text = 'Search: ' + [said.slice(0, mark).join(', '), some.length ? need + ' of: ' + said.slice(mark).join(', ') : ''].filter(Boolean).join('; ');
