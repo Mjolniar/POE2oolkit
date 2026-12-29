@@ -37,11 +37,12 @@ const SLOTS = [
   ['weapon', 'Weapon'], ['weapon2', 'Second weapon'], ['offhand', 'Off-hand'], ['helmet', 'Helmet'], ['body', 'Body armour'], ['gloves', 'Gloves'], ['boots', 'Boots'], ['belt', 'Belt'], ['amulet', 'Amulet'],
   ['ring1', 'Ring 1'], ['ring2', 'Ring 2'], ['ring3', 'Ring 3'], ['charm1', 'Charm 1'], ['charm2', 'Charm 2'], ['charm3', 'Charm 3'], ['life', 'Life flask'], ['mana', 'Mana flask'],
   ['quiver', 'Quiver']
-].concat(['weapon3', 'weapon4', 'offhand3', 'weaponExtra', 'offhandExtra'].map((k) => [k, eng.SLOT_LABEL[k]]), Array.from({ length: 12 }, (_, i) => ['jewel' + (i + 1), 'Jewel ' + (i + 1)]));
+].concat(['weapon3', 'weapon4', 'offhand3', 'weapon3b', 'weapon4b', 'offhand3b', 'weaponExtra', 'offhandExtra'].map((k) => [k, eng.SLOT_LABEL[k]]), Array.from({ length: 12 }, (_, i) => ['jewel' + (i + 1), 'Jewel ' + (i + 1)]));
 const LABEL = Object.fromEntries(SLOTS);
 const PLACES = { ring: ['ring1', 'ring2'], charm: ['charm1', 'charm2', 'charm3'], jewel: SLOTS.map(([k]) => k).filter((k) => /^jewel/.test(k)) };
-const EXTRA = { weapon: ['weapon2'], ring: ['ring3'], weapon3: ['weapon4', 'offhand3'], weaponExtra: ['offhandExtra'] }, KIND = { weapon2: 'weapon', weapon4: 'weapon3', offhand3: 'weapon3', offhandExtra: 'weaponExtra' };
-const SQUIRE = ['weaponExtra', 'offhandExtra'], IS_EXTRA = new Set(Object.values(EXTRA).flat().concat(SQUIRE)), HANDS = ['weapon', 'weapon2', 'offhand', 'quiver', 'weapon3', 'weapon4', 'offhand3'].concat(SQUIRE);
+const EXTRA = { weapon: ['weapon2'], ring: ['ring3'], weapon3: ['weapon4', 'offhand3', 'weapon3b', 'weapon4b', 'offhand3b'], weaponExtra: ['offhandExtra'] }, KIND = { weapon2: 'weapon', weapon4: 'weapon3', offhand3: 'weapon3', weapon3b: 'weapon3', weapon4b: 'weapon3', offhand3b: 'weapon3', offhandExtra: 'weaponExtra' };
+const FURTHER = new Set(['weapon4', 'offhand3', 'weapon3b', 'weapon4b', 'offhand3b']); // the places of the other weapon sets with no entry of their own in toEquipped()
+const SQUIRE = ['weaponExtra', 'offhandExtra'], IS_EXTRA = new Set(Object.values(EXTRA).flat().concat(SQUIRE)), HANDS = ['weapon', 'weapon2', 'offhand', 'quiver', 'weapon3', 'weapon4', 'offhand3', 'weapon3b', 'weapon4b', 'offhand3b'].concat(SQUIRE);
 const uses = (character, place) => !!character && (character.hands ? character.hands.includes(place) : !!(character.slots || {})[place]);
 const socketsOf = (character) => ((character && character.jewels && character.jewels.ids) || []).length;
 // The places of a kind. With a character the jewel places are the ones with a socket in its tree and the further ones of the guide, and a kind of weapons or rings has the further places
@@ -62,9 +63,9 @@ const { APS_MIN } = ledger;          // attacks per second a Two Hand Sword need
 // none is the one of the build when the stage has one weapon set.
 function slotsFor(build, character, phase) {
   const H = eng.handsOf(build), quiver = H.off.includes('Quivers'), at = (phase && stageGear.itemsOf(phase) && stageGear.handsAt(build, phase)) || [], hands = at.map((h) => h.save), sets = new Set(at.map((h) => h.set)).size, team = phase ? stageGear.companionHands(build, phase).map((h) => h.place) : [];
-  const has = { offhand: H.off.some((c) => c !== 'Quivers'), quiver, weapon2: H.second.length > 0, weapon3: H.otherMain.length > 0, weapon4: H.otherSecond.length > 0, offhand3: H.otherOff.length > 0, weaponExtra: false, offhandExtra: false,
+  const has = { offhand: H.off.some((c) => c !== 'Quivers'), quiver, weapon2: H.second.length > 0, weapon3: H.otherMain.length > 0, weapon4: H.otherSecond.length > 0, offhand3: H.otherOff.length > 0, weapon3b: false, weapon4b: false, offhand3b: false, weaponExtra: false, offhandExtra: false,
     ring3: (phase && stageGear.itemsOf(phase) ? [phase] : (build && build.phases) || []).some((ph) => ph && (ph.items || []).some((x) => x.slot === 'ring3')) };
-  if (hands.length) for (const side of [['weapon2', 'offhand', 'quiver'], ['weapon3', 'weapon4', 'offhand3']]) if (side[0] === 'weapon3' || sets > 1 || side.some((k) => hands.includes(k))) for (const k of side) has[k] = hands.includes(k);
+  if (hands.length) for (const side of [['weapon2', 'offhand', 'quiver'], ['weapon3', 'weapon4', 'offhand3'], ['weapon3b', 'weapon4b', 'offhand3b']]) if (side[0] !== 'weapon2' || sets > 1 || side.some((k) => hands.includes(k))) for (const k of side) has[k] = hands.includes(k);
   if (hands.includes('weapon') && !hands.includes('weapon2')) has.weapon2 = false;
   for (const k of team) has[k] = true;
   return SLOTS.map(([k]) => k).filter((k) => (k in has ? has[k] : kindOf(k) === 'jewel' ? placesOf('jewel', character || {}).includes(k) : true));
@@ -288,15 +289,15 @@ function setAside(character) {
 function toEquipped(character) {
   const out = {}, slots = (character && character.slots) || {}, aside = setAside(character);
   for (const [k] of SLOTS) {
-    const it = k === aside || k === 'weapon4' || k === 'offhand3' || (SQUIRE.includes(k) && !uses(character, k)) ? null : itemOf(slots[k]), kind = kindOf(k);
+    const it = k === aside || FURTHER.has(k) || (SQUIRE.includes(k) && !uses(character, k)) ? null : itemOf(slots[k]), kind = kindOf(k);
     if (it && k === 'weapon2') { out.offhand = it; continue; }
     if (!it || kind === 'charm' || kind === 'life' || kind === 'mana' || ((kind === 'jewel' || k === 'ring3') && !placesOf(kind, character).includes(k))) continue;
     if (kind === 'ring' || kind === 'jewel') (out[kind] = out[kind] || []).push(it); else out[k] = it;
   }
   return out;
 }
-// The saved items of the other weapon sets: { weapon, second, offhand }, null for a place with nothing saved.
-const otherSet = (character) => { const s = (character && character.slots) || {}, at = (k) => itemOf(s[k]); return { weapon: at('weapon3'), second: uses(character, 'weapon4') ? at('weapon4') : null, offhand: uses(character, 'offhand3') ? at('offhand3') : null }; };
+// The saved items of the other weapon sets: { weapon, second, offhand, weaponB, secondB, offhandB }, B: the third set. null for a place with nothing saved.
+const otherSet = (character) => { const s = (character && character.slots) || {}, at = (k) => itemOf(s[k]); const has = (k) => (uses(character, k) ? at(k) : null); return { weapon: at('weapon3'), second: has('weapon4'), offhand: has('offhand3'), weaponB: has('weapon3b'), secondB: has('weapon4b'), offhandB: has('offhand3b') }; };
 // The worn charms and flasks: { charms: [{ slot, item }], life: item | null, mana: item | null }.
 function flasksOf(character) {
   const s = (character && character.slots) || {};

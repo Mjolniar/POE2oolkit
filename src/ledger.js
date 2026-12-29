@@ -425,7 +425,7 @@ function efficiencyOf(tags, sum, own) {
   return ((1 + inc / 100) * more - 1) * 100;
 }
 function spiritNeed(gems, o) {
-  const x = o || {}, levels = x.levels || {}, P = x.profile || {}, sum = x.sum || (() => 0), sets = [0, 0, 0], out = { amount: 0, life: 0, rows: [], open: [], each: [], further: [] };
+  const x = o || {}, levels = x.levels || {}, P = x.profile || {}, sum = x.sum || (() => 0), sets = [0, 0, 0], lives = [0, 0, 0], out = { amount: 0, life: 0, rows: [], open: [], each: [], further: [] };
   const say = (list, n) => { if (!list.includes(n)) list.push(n); };
   for (const { skill: s, sups: sup, set, host, held } of gemData.rowsOf({ gems, hosted: x.hosted })) {
     if (host) continue;
@@ -442,9 +442,10 @@ function spiritNeed(gems, o) {
       if (amount && !count) say(out.each, s);
       if (one > 0) out.further.push(Object.assign({ gem: s, each: one, count: count || 1, typed: !!typed }, c.free > (count || 1) ? { free: c.free - (count || 1) } : null));
     }
-    sets[at] += amount; out.life += c.life || 0;
+    sets[at] += amount; lives[at] += c.life || 0;
   }
   out.amount = sets[0] + Math.max(sets[1], sets[2]);
+  out.life = lives[0] + Math.max(lives[1], lives[2]);
   return out;
 }
 const spiritCost = (gems, levels, level, o) => spiritNeed(gems, Object.assign({ levels, level }, o)).amount;

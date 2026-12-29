@@ -17,7 +17,8 @@ const { stripRanges, headerInfo, WEAPON_CLASS } = itemText;
 const SLOT_LABEL = {
   amulet: 'Amulet', ring: 'Ring', belt: 'Belt', gloves: 'Gloves', boots: 'Boots', body: 'Body', helmet: 'Helmet', jewel: 'Jewel', quiver: 'Quiver',
   weapon: 'Weapon', weapon2: 'Second weapon', weapon3: 'Weapon of the other set', offhand: 'Off-hand',
-  weapon4: 'Second weapon of the other set', offhand3: 'Off-hand of the other set', weaponExtra: 'Weapon of the Squire', offhandExtra: 'Off-hand of the Squire'
+  weapon4: 'Second weapon of the other set', offhand3: 'Off-hand of the other set', weaponExtra: 'Weapon of the Squire', offhandExtra: 'Off-hand of the Squire',
+  weapon3b: 'Weapon of the third set', weapon4b: 'Second weapon of the third set', offhand3b: 'Off-hand of the third set'
 };
 // The place of a class that every build uses in the same way. Weapons, shields and foci depend on the build (rolesOf).
 const FIXED_PLACE = new Map([
@@ -25,8 +26,8 @@ const FIXED_PLACE = new Map([
   ['Helmets', 'helmet'], ['Body Armours', 'body'], ['Gloves', 'gloves'], ['Boots', 'boots']
 ]);
 // The name of a place. set: the number of its weapon set, for a stage with two sets: "Weapon of set 2". Without it the short name.
-const FIRST_SET = { weapon3: 'weapon', weapon4: 'weapon2', offhand3: 'offhand' };
-const placeLabel = (place, set) => (set && /^(?:weapon|offhand|quiver)\d?$/.test(place) ? SLOT_LABEL[FIRST_SET[place] || place] + ' of set ' + set : SLOT_LABEL[place] || place);
+const FIRST_SET = { weapon3: 'weapon', weapon4: 'weapon2', offhand3: 'offhand', weapon3b: 'weapon', weapon4b: 'weapon2', offhand3b: 'offhand' };
+const placeLabel = (place, set) => (set && /^(?:weapon|offhand|quiver)\d?b?$/.test(place) ? SLOT_LABEL[FIRST_SET[place] || place] + ' of set ' + set : SLOT_LABEL[place] || place);
 // The item classes of each hand:
 //   main, off, second                   the set of the main skill. second: the classes held in both hands
 //   otherMain, otherOff, otherSecond    the other weapon sets together

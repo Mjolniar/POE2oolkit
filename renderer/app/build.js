@@ -160,14 +160,14 @@ window.Pages.build = (() => {
   const inUse = (c) => '<label>' + K.esc(plain(c.gem)) + ' ' + K.field('wornSetting', 'value', c.guess || c.count == null ? '' : c.count, { kind: 'number', cls: 'short', values: { key: 'count:' + c.gem }, hint: typeof c.guess === 'number' ? c.guess : c.count, label: 'Number of ' + plain(c.gem) + ' in use', title: 'Empty: the number of the guide or the build data' }) + '</label>';
   // guide: a figure the guide states. buildData: the figure of the closest build of the data. minions: the Spirit of one of each minion and of a further one.
   function spirit(s, open) {
-    const need = s.reserved, there = s.total, differs = (v) => v != null && (need == null || Math.round(v) !== Math.round(need)), short = need != null && there != null && need > there;
-    const text = [need == null ? '' : num(need) + ' needed', there == null ? '' : num(there) + ' there', differs(s.guide) ? 'guide: ' + num(s.guide) : '', s.aim ? 'the guide asks for ' + num(s.aim) + ' or more' : '', differs(s.buildData) ? 'build data: ' + num(s.buildData) : '', s.life ? num(s.life) + '% of Life reserved' : ''].filter(Boolean).join(', ');
+    const need = s.reserved, there = s.total, differs = (v) => v != null && (need == null || Math.round(v) !== Math.round(need)), short = (need != null && there != null && need > there) || s.life >= 100;
+    const text = [need == null ? '' : num(need) + ' needed', there == null ? '' : num(there) + ' there', differs(s.guide) ? 'guide: ' + num(s.guide) : '', s.aim ? 'the guide asks for ' + num(s.aim) + ' or more' : '', differs(s.buildData) ? 'build data: ' + num(s.buildData) : '', s.life ? num(s.life) + '% of Life reserved' + (s.life >= 100 ? ', over the limit' : '') : ''].filter(Boolean).join(', ');
     return text && '<span' + (short ? ' class="warn"' : '') + '>' + K.esc(text) + '</span>' + (s.minions ? '<div class="dim">' + K.esc(s.minions) + '</div>' : '') + (s.lines && s.lines.length ? K.fold('spirit', 'Parts of the Spirit', K.list(s.lines), open) : '');
   }
   // The damage figure. It names its skill when that is another one than the main skill of the page, else the part of the skill.
   function damageOf(S, main) {
-    const u = S.use || {}, other = u.skill && u.skill !== main ? u.skill : '', word = u.trigger ? 'trigger' : 'use', part = S.part && S.part !== S.skill && plain(S.part) !== other ? ' ' + K.dim('(' + plain(S.part) + ')') : '';
-    return K.esc([...new Set(S.damage.map(num))].join(' to ') + (!S.perUse ? ' each second' + (other && ', ' + other) : other ? ', one ' + word + ' of ' + other : ' for one ' + word) + (S.ofGuide ? ', with the weapon of the guide' : '')) + part;
+    const u = S.use || {}, other = u.skill && u.skill !== main ? u.skill : '', slow = S.rate && S.rate[1] > 0 && S.rate[1] < 0.2 && !S.perUse ? Math.round(1 / S.rate[1]) : 0, word = u.trigger ? 'trigger' : 'use', part = S.part && S.part !== S.skill && plain(S.part) !== other ? ' ' + K.dim('(' + plain(S.part) + ')') : '';
+    return K.esc([...new Set(S.damage.map(num))].join(' to ') + (!S.perUse ? ' each second' + (other && ', ' + other) : other ? ', one ' + word + ' of ' + other : ' for one ' + word) + (slow ? ', one use in ' + slow + ' seconds' : '') + (S.ofGuide ? ', with the weapon of the guide' : '')) + part;
   }
   // What the high end of the damage needs: the first conditions in one line, all of them with their share as the tooltip.
   const UP_SHOWN = 4;

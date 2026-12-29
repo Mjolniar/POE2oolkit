@@ -2120,7 +2120,7 @@ function judgeItem(item, i, figures) {
 }
 // A weapon or an off-hand. With places in both weapon sets it is compared in each one. The place that has it counts, else the first one where it is better,
 // else the first one where it is a sidegrade, else the one whose guide item it is clearly closer to, else the one of the main set. places: the hands it fits (character.placesFor).
-const RATED = { weapon2: 'weapon', weapon4: 'weapon3', offhand3: 'weapon3' }, BETTER = ['upgrade', 'unique', 'good']; // place -> slot of gearPlan.judge
+const RATED = { weapon2: 'weapon', weapon4: 'weapon3', offhand3: 'weapon3', weapon3b: 'weapon3', weapon4b: 'weapon3', offhand3b: 'weapon3' }, BETTER = ['upgrade', 'unique', 'good']; // place -> slot of gearPlan.judge
 function judgeHand(item, i, figures, c, places) {
   const b = BUILDS[i], stage = liveStage(i), eq = state.players[i].equipped || {}, has = places.find((k) => character.sameItem(character.itemOf(c.slots[k]), item)) || null, role = character.slotKind(item, b, stage), slots = places.filter((k) => k !== 'weapon2' || !places.includes('weapon'));
   const all = slots.map((k) => {
@@ -2930,7 +2930,7 @@ function slotSearch(i, slot, idx, needs, asked) {
   const p = state.players[i], b = BUILDS[i], ph = liveStage(i), c = charOf(i);
   const at = MANY.includes(slot) ? placesIn(i, slot).indexOf(idx) : idx;
   // The further places of the other weapon set. open: a ring place of the guide with nothing saved.
-  const further = ['weapon4', 'offhand3'].includes(slot), worn = further ? [character.itemOf(c.slots[slot])] : gearPlan.listOf((p.equipped || {})[slot]), open = slot === 'ring' && at < 0 && !!stageGear.placesOf(b, ph);
+  const further = ['weapon4', 'offhand3', 'weapon3b', 'weapon4b', 'offhand3b'].includes(slot), worn = further ? [character.itemOf(c.slots[slot])] : gearPlan.listOf((p.equipped || {})[slot]), open = slot === 'ring' && at < 0 && !!stageGear.placesOf(b, ph);
   try { return gearPlan.search({ league: uiState().league, build: b, phase: ph, slot, idx, asked: asked || gearPlan.askedIn(gearView(i).plan, slot, idx, resFix(i, true)), level: p.level, worn: open ? null : worn[at] || worn[0] || null, needs: needs || needsFor(i) }); } catch (e) { exitLog('gear search failed ' + ((e && e.stack) || e)); return null; }
 }
 // The log line of a Search button of the main window, with its page.

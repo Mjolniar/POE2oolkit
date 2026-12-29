@@ -138,7 +138,7 @@ function mainSet(phase, hands) {
 }
 const sameItem = (a, b) => !!a && !!b && eng.uniqueName(a.name) === eng.uniqueName(b.name) && ['lines', 'runes'].every((k) => (a[k] || []).join('\n') === (b[k] || []).join('\n')); // with other runes it is a second item
 // The hands of a stage: [{ place, slot, set, cls, item, label, save, same }], the main set first. null for a stage without items (gear: see placesOf).
-//   save    the place of the character record (src/character.js) for this hand: weapon2 and weapon4 when both hands of the set hold one weapon class, '' for a third set
+//   save    the place of the character record (src/character.js) for this hand: weapon2 and weapon4 when both hands of the set hold one weapon class, weapon3b, weapon4b and offhand3b for a third set, '' for a further one
 //   label   with two sets among the items the number of the page is in it: "Weapon of set 2"
 function handsAt(build, phase, gear) {
   const items = itemsOf(phase) || (gear ? gearItems(build, phase) : null), hands = (items || []).filter((x) => HAND.has(x.slot)), out = [];
@@ -150,8 +150,8 @@ function handsAt(build, phase, gear) {
   if (o) add(off(o), off(o), main, o, twin(w, o) ? 'weapon2' : off(o));
   sets.slice(1).forEach((set, i) => {
     const x = at('weapon', set), y = at('offhand', set), nth = i ? String.fromCharCode(97 + i) : '', far = twin(x, y) ? 'weapon4' : 'offhand3'; // weapon3b: a third set
-    if (x) add('weapon3' + nth, 'weapon3', set, x, i ? '' : 'weapon3', sameItem(x, w) ? 'weapon' : '');
-    if (y) add(far + nth, 'weapon3', set, y, i ? '' : far, sameItem(y, o) ? off(o) : '');
+    if (x) add('weapon3' + nth, 'weapon3', set, x, i > 1 ? '' : 'weapon3' + nth, sameItem(x, w) ? 'weapon' : '');
+    if (y) add(far + nth, 'weapon3', set, y, i > 1 ? '' : far + nth, sameItem(y, o) ? off(o) : '');
   });
   return out;
 }
@@ -176,7 +176,7 @@ function companionHands(build, phase) {
 const shield = (c) => /Shields$|^Targes$/.test(c);
 function placesForClass(build, phase, cls) {
   const list = (handsAt(build, phase) || []).filter((h) => h.save), fit = list.filter((h) => eng.sameHand(h.cls, cls)), team = companionHands(build, phase).filter((h) => h.classes.some((c) => eng.sameHand(c, cls)));
-  return [...new Set((fit.length ? fit : list.filter((h) => h.save === 'offhand3' && shield(h.cls) && shield(cls))).map((h) => h.save).concat(team.map((h) => h.place)))];
+  return [...new Set((fit.length ? fit : list.filter((h) => /^offhand3b?$/.test(h.save) && shield(h.cls) && shield(cls))).map((h) => h.save).concat(team.map((h) => h.place)))];
 }
 // True when the places of the other weapon set hold the weapons of a companion: the build has no second set.
 const companionInOther = (build, phase) => !!companionOf(build, phase) && !otherSetOf(build);

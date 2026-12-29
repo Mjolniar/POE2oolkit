@@ -911,7 +911,7 @@ function piecesOf(build, phase, level) {
   return own.concat(data).map((x, i) => [x, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map((x) => x[0]);
 }
 // The worn items with the ones of the other weapon set in the places weapon4 and offhand3. For wornFor only: they do not count in the figures of the main set.
-const withOther = (equipped, other) => (!other ? equipped : Object.assign({}, equipped, listOf((equipped || {}).weapon3).length || !other.weapon ? null : { weapon3: other.weapon }, other.second ? { weapon4: other.second } : null, other.offhand ? { offhand3: other.offhand } : null));
+const withOther = (equipped, other) => (!other ? equipped : Object.assign({}, equipped, listOf((equipped || {}).weapon3).length || !other.weapon ? null : { weapon3: other.weapon }, other.second ? { weapon4: other.second } : null, other.offhand ? { offhand3: other.offhand } : null, other.weaponB ? { weapon3b: other.weaponB } : null, other.secondB ? { weapon4b: other.secondB } : null, other.offhandB ? { offhand3b: other.offhandB } : null));
 // The worn items a piece is compared with: Map piece row -> [{ x, idx }]. A ring or jewel that is the item of one place is not compared with another place.
 function wornFor(rows, equipped, build) {
   const out = new Map(), eq = equipped || {};
@@ -1419,7 +1419,7 @@ function problemsOf(slot, d, needs) {
   return C && /^(weapon|offhand)$/.test(slot) && d && d.aps && d.aps < C.apsMin - 0.004 ? ['Attack rate ' + d.aps.toFixed(2) + ' is under the minimum of ' + C.apsMin.toFixed(2)] : [];
 }
 // The limits the worn piece holds: what breaks with the piece off. A replacement has to cover these.
-const holdsOf = (slot, idx, item, needs) => (needs && needs.ledger && !/^(?:weapon4|offhand3)/.test(slot) && (slot !== 'weapon3' || needs.ledger.build.profile && needs.ledger.build.profile.weapons && needs.ledger.build.profile.weapons.use === 'extra') ? ledger.swap(needs.ledger, slot, null, idx).breaks : []);
+const holdsOf = (slot, idx, item, needs) => (needs && needs.ledger && !/^(?:weapon4|offhand3|weapon3b)/.test(slot) && (slot !== 'weapon3' || needs.ledger.build.profile && needs.ledger.build.profile.weapons && needs.ledger.build.profile.weapons.use === 'extra') ? ledger.swap(needs.ledger, slot, null, idx).breaks : []);
 // The dependency the worn piece carries, as text, or null.
 function depOf(slot, item, needs) {
   const d = needs && needs.ledger ? ledger.totals(needs.ledger).deps.find((x) => x.slot === slot && x.name === item.name) : null;
@@ -1491,7 +1491,7 @@ function placeRows(slot, list, worn, o) {
     for (let k = 0; left.length; k++) if (!used.has(k)) rows.push(none(left.shift(), k, list.length > 1 || worn.length ? 'Ring ' + (k + 1) : 'Ring'));
     return rows.sort((a, b) => a.idx - b.idx);
   }
-  const key = { weapon3: 'weapon', weapon4: 'second', offhand3: 'offhand' };
+  const key = { weapon3: 'weapon', weapon4: 'second', offhand3: 'offhand', weapon3b: 'weaponB', weapon4b: 'secondB', offhand3b: 'offhandB' };
   const rows = list.map((at) => { const x = slot !== 'weapon3' ? worn[0] : at.place === 'weapon3' ? worn.find((y) => isArm(y)) || fresh(o.other.weapon) : listOf(o.eq[at.place])[0] || fresh(o.other[key[at.place]]) || (at.place === 'offhand3' ? worn.find((y) => !isArm(y)) : null); return x ? full(at, x, 0, 0, slot === 'offhand' && stageGear.isArmClass(at.cls) && !isArm(x) ? at.label.replace(/^Second weapon/, 'Off-hand') : at.label) : none(at, 0, at.label); }); // a shield in the place of a second weapon
   return rows;
 }
@@ -1537,7 +1537,7 @@ function nodeFix(needs) {
   }
   return out;
 }
-const OTHER_ROWS = new Set(['weapon4', 'offhand3']); // rows of the other weapon set: their attributes do not count in the main set
+const OTHER_ROWS = new Set(['weapon4', 'offhand3', 'weapon3b', 'weapon4b', 'offhand3b']); // rows of the other weapon set: their attributes do not count in the main set
 const RES_SLOTS = new Set(['offhand', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring']); // slots that can have a resistance
 // The level of the character sets the best roll of a resistance: 15% at level 15, 45% from level 82.
 const resAsk = (needs) => Math.min(RES_ASK, stageGear.resTop(levelIn(needs))), levelIn = (needs) => ((needs && needs.ledger) || {}).level || 100;
@@ -1698,7 +1698,7 @@ function askedIn(plan, slot, idx, fix) {
 // it counts when no ring is worn there: else the ring of the guide counts that the worn one comes closest to.
 // asked: askedIn() of the row. A resistance it does not name is asked with the figure of the worn piece at most. Without asked every short resistance is asked in full.
 function search(o) {
-  const { phase, level, needs } = o, build = forStage(o.build, phase, needs), slot = /^(?:weapon4|offhand3)/.test(o.slot) ? 'weapon3' : o.slot;
+  const { phase, level, needs } = o, build = forStage(o.build, phase, needs), slot = /^(?:weapon4|offhand3|weapon3b)/.test(o.slot) ? 'weapon3' : o.slot;
   const at = searchPlace(build, phase, o, slot, o.worn), worn = o.worn || null, cat = (at && at.cls && categoryOfClass(at.cls, slot)) || categoryAt(build, slot, worn, phase) || (slot === 'offhand' && worn && !isArm(worn) ? categoryOfClass(worn.itemClass, slot) : null), kind = kindAt(slot, cat);
   const w = at ? wants(build, phase, slot, null, at.place) : wants(build, phase, slot, kind === 'weapon' && slot === 'offhand' ? { itemClass: classAt(build, slot) } : null), own = at && w.piece ? idsOf(w.piece) : idsAt(build, slot, level);
   const said = [], asks = [];

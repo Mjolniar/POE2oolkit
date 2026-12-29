@@ -35,7 +35,7 @@ const round = Math.round;
 const sumOf = (o) => ATTR.reduce((s, k) => s + o[k], 0);
 const isJewel = (place) => /^jewel/.test(place);
 // Slots whose piece can change a figure of the scan. A charm or flask changes none.
-const counts = (place) => !/^(?:charm|life$|mana$|weapon[34]$|offhand3$|.*Extra$)/.test(place);
+const counts = (place) => !/^(?:charm|life$|mana$|weapon[34]b?$|offhand3b?$|.*Extra$)/.test(place);
 
 // ---------- the figures of a character ----------
 // What the formulas need of the gear and the passives. o: { tree, gear: gearSums(), quest, level }.

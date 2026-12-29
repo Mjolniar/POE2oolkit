@@ -54,8 +54,8 @@ const BUY_MS = 30 * 60000;   // longest time between the first copy with a sale 
 const KEEP = 60;             // copies kept for the pass rule
 const KEEP_SEEN = 400;       // items remembered for the swap rule
 const POINT_RADIUS = { weapon: 0.075, offhand: 0.075, body: 0.06, helmet: 0.045, gloves: 0.045, boots: 0.045, belt: 0.03, amulet: 0.022, ring: 0.022, charm: 0.018, life: 0.03, mana: 0.03, quiver: 0.075, weapon3: 0.075 };
-const MAIN = ['weapon', 'weapon2', 'offhand', 'quiver'], OTHER = ['weapon3', 'weapon4', 'offhand3'], LEFT = ['weapon', 'weapon3'], RIGHT = ['weapon2', 'offhand', 'quiver', 'weapon4', 'offhand3'];
-const groupOf = (slot, own) => (MAIN.includes(slot) ? 0 : OTHER.includes(slot) && !own ? 1 : 2); // of a hand: 0 the main set, 1 the other set, 2 the Squire. own: the Squire has the places of the other set (stageGear.companionInOther)
+const MAIN = ['weapon', 'weapon2', 'offhand', 'quiver'], OTHER = ['weapon3', 'weapon4', 'offhand3'], THIRD = ['weapon3b', 'weapon4b', 'offhand3b'], LEFT = ['weapon', 'weapon3', 'weapon3b'], RIGHT = ['weapon2', 'offhand', 'quiver', 'weapon4', 'offhand3', 'weapon4b', 'offhand3b'];
+const groupOf = (slot, own) => (MAIN.includes(slot) ? 0 : OTHER.includes(slot) && !own ? 1 : THIRD.includes(slot) ? 3 : 2); // of a hand: 0 the main set, 1 the other set, 2 the Squire, 3 the third set. own: the Squire has the places of the other set (stageGear.companionInOther)
 const ownIn = (ctx) => stageGear.companionInOther(ctx.build, ctx.phase);
 // The points with the ones of the same hand of the other set: both sets lie at the same places of the screen.
 function bothSets(points) {
@@ -125,7 +125,7 @@ function jewelSpot(points, ctx) {
 }
 
 // ---------- guided capture ----------
-const OPTIONAL = new Set(['charm1', 'charm2', 'charm3', 'life', 'mana', 'weapon3', 'weapon4', 'offhand3', 'weaponExtra', 'offhandExtra', 'ring3'].concat(ch.placesOf('jewel'))); // a capture can end without these
+const OPTIONAL = new Set(['charm1', 'charm2', 'charm3', 'life', 'mana', 'weapon3', 'weapon4', 'offhand3', 'weaponExtra', 'offhandExtra', 'ring3'].concat(THIRD, ch.placesOf('jewel'))); // a capture can end without these
 // character: the record with the jewel sockets of the tree. Each socket is one step. o.open: the capture asks only for the places that are not
 // read: nothing saved, old, likely or with a sale note. With all of them read it asks for every place. o.charms: the charm slots of the character.
 // o.phase: the stage of the character. sets: the numbers of the weapon sets { main, other }, null for a stage with one. labels: { place: name at this stage }
@@ -136,8 +136,8 @@ function newCapture(build, now, character, o) {
   return Object.assign({ slots, left: all.filter((s) => !slots.includes(s)), read: {}, skipped: {}, changes: [], onPlace: 0, savedAt: now, last: now, message: '', spots: {} }, namesAt(build, phase));
 }
 function namesAt(build, phase) {
-  const h = (phase && stageGear.handsAt(build, phase)) || [], set = (list) => (h.find((x) => list.includes(x.save)) || {}).set, main = set(MAIN), other = set(OTHER);
-  return { labels: Object.fromEntries(ch.HANDS.map((k) => [k, ch.labelOf(k, build, phase)])), sets: stageGear.itemsOf(phase) && main && other ? { main, other } : null, own: stageGear.companionInOther(build, phase) };
+  const h = (phase && stageGear.handsAt(build, phase)) || [], set = (list) => (h.find((x) => list.includes(x.save)) || {}).set, main = set(MAIN), other = set(OTHER), third = set(THIRD);
+  return { labels: Object.fromEntries(ch.HANDS.map((k) => [k, ch.labelOf(k, build, phase)])), sets: stageGear.itemsOf(phase) && main && other ? Object.assign({ main, other }, third ? { third } : null) : null, own: stageGear.companionInOther(build, phase) };
 }
 const nameIn = (cap, slot) => (cap.labels && cap.labels[slot]) || ch.LABEL[slot];
 const isJewel = (kind) => kind === 'jewel';
@@ -149,7 +149,7 @@ function sameSlots(cap, build, character, phase) {
   return slots.join() !== cap.slots.join() ? Object.assign(named, { slots }) : JSON.stringify([named.labels, named.sets]) === JSON.stringify([cap.labels, cap.sets]) ? cap : named;
 }
 // The other weapon set stays the next one while it is on the screen.
-const nextSlot = (cap) => { const open = cap.slots.filter((s) => !cap.read[s] && !cap.skipped[s]); return (cap.shown === 1 && open.find((s) => isHand(s) && groupOf(s, cap.own) === 1)) || open[0] || null; };
+const nextSlot = (cap) => { const open = cap.slots.filter((s) => !cap.read[s] && !cap.skipped[s]); return ((cap.shown === 1 || cap.shown === 3) && open.find((s) => isHand(s) && groupOf(s, cap.own) === cap.shown)) || open[0] || null; };
 // The jewels are read on another screen: the step names it.
 const stepName = (cap, slot) => nameIn(cap, slot) + (isJewel(ch.kindOf(slot)) ? ' in the passive tree' : '');
 // What to do in the game before the next place can be copied, '' for nothing. The other weapon set and the Squire are not on the screen of the main set.
@@ -158,8 +158,8 @@ function setHint(cap) {
   const next = nextSlot(cap), at = next && isHand(next) ? groupOf(next, cap.own) : -1, rest = cap.slots.filter((s) => at >= 0 && isHand(s) && groupOf(s, cap.own) === at && !cap.read[s] && !cap.skipped[s]).length, seen = cap.shown == null ? (cap.sets ? -1 : 0) : cap.shown;
   if (at < 0 || at === seen) return '';
   if (at === 2) return 'Open the gear of the Squire in the game.';
-  if (!at) return cap.sets ? (seen === 1 ? 'Switch back to weapon set ' : 'Show weapon set ') + cap.sets.main + ' in the game.' : seen === 1 ? 'Switch the weapon set back in the game.' : '';
-  return 'Switch the weapon set in the game, then copy ' + (rest < 2 ? 'the ' + (/^weapon/.test(next) ? 'weapon.' : 'off-hand.') : 'both weapons.');
+  if (!at) return cap.sets ? (seen === 1 || seen === 3 ? 'Switch back to weapon set ' : 'Show weapon set ') + cap.sets.main + ' in the game.' : seen === 1 ? 'Switch the weapon set back in the game.' : '';
+  return (cap.sets && cap.sets.third ? 'Switch to weapon set ' + (at === 3 ? cap.sets.third : cap.sets.other) : 'Switch the weapon set') + ' in the game, then copy ' + (rest < 2 ? 'the ' + (/^weapon/.test(next) ? 'weapon.' : 'off-hand.') : 'both weapons.');
 }
 const low = (s) => s[0].toLowerCase() + s.slice(1);
 const readCount = (cap) => cap.slots.filter((s) => cap.read[s]).length;
@@ -319,7 +319,7 @@ function chooseSet(cap, character, place, now) {
   return q && q.places.includes(place) ? onCopy(Object.assign({}, cap, { shown: groupOf(place, cap.own), choose: null }), character, q.item, Object.assign({}, q.ctx, { now, put: place })) : null;
 }
 // The question that is open: { text, name, places: [{ slot, label, set }] } by the number of the set, or null.
-const questionOf = (cap) => (cap && cap.choose && cap.sets ? { text: WHICH_SET, name: cap.choose.item.name, places: cap.choose.places.map((slot) => ({ slot, label: nameIn(cap, slot), set: groupOf(slot, cap.own) ? cap.sets.other : cap.sets.main })).sort((a, b) => a.set - b.set) } : null);
+const questionOf = (cap) => (cap && cap.choose && cap.sets ? { text: WHICH_SET, name: cap.choose.item.name, places: cap.choose.places.map((slot) => ({ slot, label: nameIn(cap, slot), set: cap.sets[{ 1: 'other', 3: 'third' }[groupOf(slot, cap.own)] || 'main'] })).sort((a, b) => a.set - b.set) } : null);
 // The place of a copy made while the page with the worn items is open and no capture runs: { place, ask }. place null: an ordinary copy. ask: the place
 // a second copy saves it in. The same ctx as placeIn(), with { level, asked: { text, place, at } }: the ask of the copy before.
 // choose: [places], with the pointer over the worn items and a new item that fits both weapon sets: the player says which one.
