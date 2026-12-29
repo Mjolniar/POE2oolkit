@@ -1,0 +1,669 @@
+{
+ "about": {
+  "date": "2026-12-28"
+ },
+ "atlas": [
+  {
+   "id": 58856,
+   "reason": "+1 prefix and +1 suffix on Rare Strongboxes. Extra content types on Arcane, Cartographer's, Jeweller's and Researcher's boxes."
+  },
+  {
+   "id": 8652,
+   "reason": "20% Quantity in Blacksmith's, Armourer's and Basic boxes. No attribute restriction keeps every base possible.",
+   "choice": "No additional Prefix Modifiers"
+  },
+  {
+   "id": 62587,
+   "reason": "Corrupted maps only. Essence monsters there have one more Essence.",
+   "choice": "100% increased chance of Essences"
+  },
+  {
+   "id": 16895,
+   "reason": "20% increased Magic Monsters and extra Worshipper packs in Water maps."
+  },
+  {
+   "id": 39487,
+   "reason": "15% increased Rarity from monsters possessed by the chosen Spirit. The three options have the same numbers.",
+   "choice": "Primal Spirits"
+  },
+  {
+   "id": 26531,
+   "reason": "A monster possessed by a Sacred Spirit is also possessed by another random Spirit.",
+   "choice": "Monsters Possessed by Sacred Spirits have 20% reduced chance to Release Spirits on death"
+  },
+  {
+   "id": 45795,
+   "reason": "Spirits stay when no player is near, so fewer Spirits are lost.",
+   "choice": "Azmeri Spirits no longer dematerialise when there are no players nearby"
+  },
+  {
+   "id": 35272,
+   "reason": "Cleansed maps only. 100% increased chance of Shrines, 50% increased effect of their buffs.",
+   "choice": "100% increased chance of Shrines"
+  },
+  {
+   "id": 1242,
+   "reason": "20% Rarity from Exiles with Strength gear. The other options give the same for Dexterity or Intelligence gear.",
+   "choice": "Strength"
+  },
+  {
+   "id": 64253,
+   "reason": "200% increased chance of unique Jewellery on Exiles.",
+   "choice": "Jewellery"
+  },
+  {
+   "id": 16378,
+   "reason": "100% increased chance of Rogue Exiles in cities. 6% Rarity per map modifier from Exiles."
+  },
+  {
+   "id": 26077,
+   "reason": "300% increased chance of Summoning Circles. 10% chance to make a nearby Map Boss Powerful."
+  },
+  {
+   "id": 53343,
+   "reason": "10% of Circles carry Essences. 5% of non-city Circles summon a Deadly Map Boss."
+  },
+  {
+   "id": 47355,
+   "reason": "10% chance of a second Circle boss."
+  },
+  {
+   "id": 54341,
+   "reason": "2 more packs at each Circle. The Circle boss is not made Powerful.",
+   "choice": "Summoning Circle Runes are guarded by 2 Packs of Random Monsters"
+  },
+  {
+   "id": 20254,
+   "reason": "A Circle in every Ezomyte City. 5% of city Circles summon a Citadel Boss."
+  },
+  {
+   "id": 9735,
+   "reason": "12% Rarity plus 5% per modifier from Unique Monsters in Swamp maps. One Rare has 15% chance to be a random Map Boss."
+  },
+  {
+   "id": 35678,
+   "reason": "15% increased Experience from Shrine Worshippers.",
+   "choice": "15% increased Experience from Shrine Worshippers"
+  },
+  {
+   "id": 22380,
+   "reason": "Costs 0 points. Opens after one entry to Untainted Paradise."
+  },
+  {
+   "id": 55797,
+   "reason": "Costs 0 points. Opens after one entry to The Fractured Lake."
+  },
+  {
+   "id": 15391,
+   "reason": "Costs 0 points. Opens after one entry to The Ezomyte Megaliths."
+  },
+  {
+   "id": 52475,
+   "reason": "Costs 0 points. Opens after one entry to The Silent Cave."
+  }
+ ],
+ "atlas:notes": [
+  {
+   "id": 5401,
+   "choice": "60% increased chance to find Lineage Supports",
+   "reason": "60% increased chance to find Lineage Supports."
+  },
+  {
+   "id": 49430,
+   "choice": "15% chance Exalted Orbs drop as Chaos Orbs",
+   "reason": "15% chance for an Exalted Orb to drop as a Chaos Orb."
+  },
+  {
+   "id": 45829,
+   "choice": "An additional Tablet may be used",
+   "reason": "One more Tablet in city maps. Tablet modifiers there have 25% reduced effect."
+  },
+  {
+   "id": 64675,
+   "choice": "Forest",
+   "reason": "Vaal Cities count as Forest. Forest Adept and Forest Mastery then apply there."
+  },
+  {
+   "id": 54245,
+   "choice": "Swamp",
+   "reason": "Ezomyte Cities count as Swamp. Swamp Mastery (Exalted to Chaos) then applies there."
+  },
+  {
+   "id": 30270,
+   "choice": "Mountain",
+   "reason": "Faridun Cities count as Mountain. Mountain Adept and Mountain Mastery then apply there."
+  },
+  {
+   "id": 26988,
+   "choice": "Greater Essence of Opulence and Perfect Essence of Opulence",
+   "reason": "150% increased chance to find the chosen Essence type."
+  },
+  {
+   "id": 55675,
+   "choice": "Essences",
+   "reason": "300% increased chance of Essences. Adds to the 300% of Edict's Aftermath."
+  },
+  {
+   "id": 45387,
+   "choice": "When Corrupting Essences would release Rare Monsters they are instead immediately killed",
+   "reason": "The Rare Monster of a corrupted Essence is killed at once, so there is no fight with it. Not verified: a killed monster drops its Essences."
+  },
+  {
+   "id": 2427,
+   "choice": "Chests contain 20% increased Currency",
+   "reason": "20% increased Currency in chests in Water maps."
+  }
+ ],
+ "breach": [
+  {
+   "id": 63540,
+   "reason": "One more wave per Breach Hive gives more Hiveborn Monsters. It also opens the two Hiveblood nodes behind it. Affects Hives only.",
+   "harder": true
+  },
+  {
+   "id": 4050,
+   "reason": "Path to Provoke the Swarm. 5% increased Quantity of Hiveblood found."
+  },
+  {
+   "id": 24869,
+   "reason": "Hives only. Ailith gains skills that add monsters. 25% increased number of skills.",
+   "harder": true
+  },
+  {
+   "id": 2691,
+   "reason": "Path to Sole Purpose. 5% increased Quantity of Wombgifts found."
+  },
+  {
+   "id": 24620,
+   "reason": "Hives only. More damage from Ailith's skills makes the Hive defence easier.",
+   "choice": "100% increased damage of skills created"
+  },
+  {
+   "id": 16962,
+   "reason": "Vruun has 50% increased chance to drop Lineage Supports."
+  },
+  {
+   "id": 17695,
+   "reason": "Path to Reactive Hiveseeding. 5% increased Quantity of Hiveblood found."
+  },
+  {
+   "id": 7110,
+   "reason": "Take last. Added Hives are slower than Unstable Breaches."
+  }
+ ],
+ "breach:notes": [
+  {
+   "id": 63846,
+   "choice": "Add a Modifier to one revealed Map",
+   "reason": "This option uses no Breachstone. The other option uses one more Breachstone and covers all revealed Maps."
+  }
+ ],
+ "expedition": [
+  {
+   "id": 18733,
+   "reason": "Path to Expanding Territory. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 12090,
+   "reason": "More Expeditions give more Runic Monsters, which can drop Logbooks.",
+   "choice": "25% increased chance of Expedition Encounters"
+  },
+  {
+   "id": 37138,
+   "reason": "Path to Strategic Advantage. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 182,
+   "reason": "Runic Monsters start with 20% of Life missing. This lowers the difficulty of each wave.",
+   "choice": "Runic Monsters spawn with an additional 20% of Life missing"
+  },
+  {
+   "id": 53148,
+   "reason": "Path to Steady Development. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 52933,
+   "reason": "An extra Explosive covers more markers and chests. Switch to Remnant when Remnants clear easily.",
+   "choice": "Explosive"
+  },
+  {
+   "id": 63183,
+   "reason": "Path to Sown Seeds. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 11918,
+   "reason": "Logbook chance rises by 50% per Runic Modifier. Logbooks are the entry cost of Grand Expeditions."
+  },
+  {
+   "id": 9419,
+   "reason": "Path to Face the Past. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 41292,
+   "reason": "The Tomb of the Fallen Knight can be found in Expeditions."
+  },
+  {
+   "id": 9360,
+   "reason": "Path to Feeling Lucky? 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 33248,
+   "reason": "Farrow sells Liquid Verisium for Verisium. It starts a Runic Remnant Encounter with a random inscription."
+  },
+  {
+   "id": 62418,
+   "reason": "Path to The Quest Continues. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 11295,
+   "reason": "Grand Expeditions can have 3 Modifiers and gain 1 Area Level. Harder zones, higher item level. Take once Logbooks are run regularly.",
+   "harder": true
+  },
+  {
+   "id": 45535,
+   "reason": "Path to Double or Nothing. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 42673,
+   "reason": "Stops Runic Modifiers from passing to later Remnants. This is the safe option. Sown Seeds (Logbook chance per Runic Modifier) and the per-Modifier options of Calculated Investment pay less with it. The third option keeps the default of one inherited Modifier.",
+   "choice": "Will not add Runic Modifiers"
+  },
+  {
+   "id": 22997,
+   "reason": "Path to Cultivate the Sea. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 379,
+   "reason": "Ocean and island areas count as a second Biome, so the main tree Biome nodes apply. Mountain goes with Mountain Adept and Mountain Mastery.",
+   "choice": "Mountain"
+  },
+  {
+   "id": 17995,
+   "reason": "Path to Gaining Traction. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 2098,
+   "reason": "50% increased Monster Rarity per completed Remnant. More Rare monsters in long chains.",
+   "harder": true
+  },
+  {
+   "id": 5892,
+   "reason": "Path to Calculated Investment. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 51877,
+   "reason": "With inherited Runic Modifiers off, the Power Rune option is the one that does not depend on Modifier count.",
+   "choice": "25% chance Verisium Remnants count as affected by a Power Rune"
+  },
+  {
+   "id": 18339,
+   "reason": "Path to Buried Ambition. 5% increased Quantity of Expedition Logbooks dropped by Runic Monsters."
+  },
+  {
+   "id": 16035,
+   "reason": "Take last. Verisium Sentries add modifiers to monsters in the map.",
+   "harder": true
+  }
+ ],
+ "delirium": [
+  {
+   "id": 58666,
+   "reason": "50% increased Fracturing Mirrors gives more packs, Splinters and Emotions.",
+   "harder": true
+  },
+  {
+   "id": 45796,
+   "reason": "Path to I see your true nature now! 5% increased chance for a Grand Mirror to appear on a nearby Map when Map Bosses are slain within Fog."
+  },
+  {
+   "id": 41958,
+   "reason": "Shards can add a guaranteed Grand Mirror or an extra Map Boss. Skip the boss Shard when the boss is a physical one-shot type.",
+   "harder": true
+  },
+  {
+   "id": 56053,
+   "reason": "Path to You can't just wake up from this one. 5% increased chance for a Grand Mirror to appear on a nearby Map when Map Bosses are slain within Fog."
+  },
+  {
+   "id": 55251,
+   "reason": "Fog lasts longer (30% slower dissipation). Simulacrums gain Shards between waves."
+  },
+  {
+   "id": 10793,
+   "reason": "Path to Recurring Nightmares. 5% increased chance for a Grand Mirror to appear on a nearby Map when Map Bosses are slain within Fog."
+  },
+  {
+   "id": 21420,
+   "reason": "Larger fog area with no extra Deliriousness. The other option raises monster difficulty.",
+   "choice": "Delirium Fog spreads to +4 additional Maps"
+  },
+  {
+   "id": 2479,
+   "reason": "Path to Are you sure you want to do that? 5% increased chance for a Grand Mirror to appear on a nearby Map when Map Bosses are slain within Fog."
+  },
+  {
+   "id": 35968,
+   "reason": "Grand Mirror areas also have a Delirium Mirror. Simulacrum Shards can allow multiple selections."
+  },
+  {
+   "id": 15334,
+   "reason": "Fills the tree. 5% increased chance for a Grand Mirror to appear on a nearby Map when Map Bosses are slain within Fog."
+  },
+  {
+   "id": 55157,
+   "reason": "Path to Get out of my head! 5% increased chance for a Grand Mirror to appear on a nearby Map when Map Bosses are slain within Fog."
+  },
+  {
+   "id": 41113,
+   "reason": "Magic monsters can have an additional Delirium Modifier. Small loot gain.",
+   "harder": true
+  },
+  {
+   "id": 35619,
+   "reason": "Path to Is that the best you've got?! 5% increased chance for a Grand Mirror to appear on a nearby Map when Map Bosses are slain within Fog."
+  },
+  {
+   "id": 62042,
+   "reason": "More Escalation Shards. Rare monsters gain power and loot.",
+   "harder": true
+  },
+  {
+   "id": 36773,
+   "reason": "Path to I'm not alone anymore! 5% increased chance for a Grand Mirror to appear on a nearby Map when Map Bosses are slain within Fog."
+  },
+  {
+   "id": 47144,
+   "reason": "Only works while an Azmeri Spirit is in the Fog.",
+   "harder": true
+  }
+ ],
+ "abyss": [
+  {
+   "id": 46056,
+   "reason": "25% increased Abyss monsters.",
+   "harder": true
+  },
+  {
+   "id": 62943,
+   "reason": "Path to Unholy Influence. Abysses have 10% increased chance to lead to an Abyssal Depths."
+  },
+  {
+   "id": 43434,
+   "reason": "100% increased chance of Abyssal and Lichborn Modifiers. Raises drops and danger.",
+   "harder": true
+  },
+  {
+   "id": 34344,
+   "reason": "Path to Dark Bloodlines. Abysses have 10% increased chance to lead to an Abyssal Depths."
+  },
+  {
+   "id": 26306,
+   "reason": "25% chance for a Pit or Crack to spawn all monsters as at least Magic.",
+   "harder": true
+  },
+  {
+   "id": 39054,
+   "reason": "Path to Stir the Swarm. Abysses have 10% increased chance to lead to an Abyssal Depths."
+  },
+  {
+   "id": 28712,
+   "reason": "5% chance for a nearby map to be Overrun by the Abyssal.",
+   "harder": true
+  },
+  {
+   "id": 13784,
+   "reason": "Path to Endless War. Abysses have 10% increased chance to lead to an Abyssal Depths."
+  },
+  {
+   "id": 25339,
+   "reason": "50% chance to continue a chain of Overrun maps.",
+   "harder": true
+  },
+  {
+   "id": 62471,
+   "reason": "Path to Blessing of the Source. Abysses have 10% increased chance to lead to an Abyssal Depths."
+  },
+  {
+   "id": 43912,
+   "reason": "5% chance for an additional Desecrated Modifier on Heart of the Well Jewels."
+  },
+  {
+   "id": 53378,
+   "reason": "Path to Armaments of Evil. Abysses have 10% increased chance to lead to an Abyssal Depths."
+  },
+  {
+   "id": 59874,
+   "reason": "Tier 5 Rare Equipment from Abyssal monsters gets a Desecrated Modifier. The node has three options since patch 1.0.1.",
+   "choice": "Add a Desecrated Modifier"
+  }
+ ],
+ "abyss:notes": [
+  {
+   "id": 965,
+   "choice": "Amanamu",
+   "reason": "Sets the faction of the Abysses. Goes with the Omens option of Vile Treasures. Pick Ulaman when Abyssal Ire is taken and you want the Incubator Queen."
+  },
+  {
+   "id": 35469,
+   "choice": "Abysses have a 20% chance to contain an additional Abyss",
+   "reason": "More Abysses without stronger monsters. The effectiveness option (up to 100%) is the higher-loot, higher-risk choice."
+  }
+ ],
+ "temple": [
+  {
+   "id": 9471,
+   "reason": "Rooms can reach Tier 4. Tier 4 raises rewards and monster Effectiveness.",
+   "harder": true
+  },
+  {
+   "id": 9667,
+   "reason": "Path to Power Relays. 1% reduced Temple Destabilisation."
+  },
+  {
+   "id": 14731,
+   "reason": "10% increased effect of Room Temple Modifiers. Applies to monster and reward modifiers.",
+   "harder": true
+  },
+  {
+   "id": 64039,
+   "reason": "Path to Xipocado's Machinations. 1% reduced Temple Destabilisation."
+  },
+  {
+   "id": 2270,
+   "reason": "1% increased effect per different Room.",
+   "harder": true
+  },
+  {
+   "id": 24536,
+   "reason": "Path to Offerings to the Queen. 1% reduced Temple Destabilisation."
+  },
+  {
+   "id": 16211,
+   "reason": "Vaal Beacons Corrupt a Rare or Unique Monster. These have 100% increased Rarity of Items Dropped (0.5.4b notes).",
+   "harder": true
+  },
+  {
+   "id": 56570,
+   "reason": "Path to Military Reinforcements. 1% reduced Temple Destabilisation."
+  },
+  {
+   "id": 18154,
+   "reason": "50% increased chance for Beacons to summon additional Monsters.",
+   "harder": true
+  },
+  {
+   "id": 60900,
+   "reason": "Path to Patrolling Legions. 1% reduced Temple Destabilisation."
+  },
+  {
+   "id": 20160,
+   "reason": "20% chance per Beacon to add a Vaal Unique Monster.",
+   "harder": true
+  },
+  {
+   "id": 57669,
+   "reason": "Path to Loyal Gatekeepers. 1% reduced Temple Destabilisation."
+  },
+  {
+   "id": 20479,
+   "reason": "50% chance for Beacon Unique Monsters to have an Essence Modifier. Take last.",
+   "harder": true
+  }
+ ],
+ "ritual": [
+  {
+   "id": 27231,
+   "reason": "Path to Magnanimous Offerings. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 50899,
+   "reason": "20% chance for a free reroll."
+  },
+  {
+   "id": 40563,
+   "reason": "Path to Mysterious Rites. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 62860,
+   "reason": "8% chance for the Queen's Ritual with 10 additional Omens."
+  },
+  {
+   "id": 13672,
+   "reason": "Path to From the Mists. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 57558,
+   "reason": "One more pack of Wildwood Monsters per Ritual gives more Tribute.",
+   "harder": true
+  },
+  {
+   "id": 33010,
+   "reason": "Path to Invigorated Sacrifices. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 20223,
+   "reason": "The option with no added danger. The second option gives 10% increased Favours, and Altar Skills deal 50% increased Damage.",
+   "choice": "Revived monsters from Rituals have 5% reduced penalty to Tribute granted"
+  },
+  {
+   "id": 37467,
+   "reason": "Path to Spreading Darkness. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 58867,
+   "reason": "Unique Items have 50% chance to be the types of the chosen Ritual."
+  },
+  {
+   "id": 14783,
+   "reason": "Path to Prayer and Pledge. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 64959,
+   "reason": "10% of spent Tribute also counts toward the Audience."
+  },
+  {
+   "id": 63372,
+   "reason": "Path to Between Two Worlds. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 27588,
+   "reason": "Each Altar spawns a Wildwood Wisp.",
+   "harder": true
+  },
+  {
+   "id": 7610,
+   "reason": "Path to Ancient Enmities. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 33554,
+   "reason": "25% increased Tribute from Spirit-Influenced or Possessed Monsters.",
+   "harder": true
+  },
+  {
+   "id": 18492,
+   "reason": "Path to Royal Lenience. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 17452,
+   "reason": "Deferring from offered Tribute costs 500% more."
+  },
+  {
+   "id": 60870,
+   "reason": "20% chance for an additional Modifier on Rite map options.",
+   "harder": true
+  },
+  {
+   "id": 43314,
+   "reason": "Path to Bring Forth the Unseen. Monsters Sacrificed at Ritual Altars grant 5% increased Tribute."
+  },
+  {
+   "id": 26375,
+   "reason": "15% chance for an additional Boss at an Altar. The player cannot leave the circle. Take last.",
+   "harder": true
+  }
+ ],
+ "genesis": [
+  {
+   "id": 24503,
+   "reason": "10% additional item. Amulet Womb."
+  },
+  {
+   "id": 32630,
+   "reason": "10% additional item."
+  },
+  {
+   "id": 17897,
+   "reason": "5% reduced Hiveblood."
+  },
+  {
+   "id": 13059,
+   "reason": "10% chance for Lament, Portent or Absent Amulets."
+  },
+  {
+   "id": 22497,
+   "reason": "100% increased chance for Absent Amulets."
+  },
+  {
+   "id": 18620,
+   "reason": "10% chance for a birth to not consume Hiveblood."
+  },
+  {
+   "id": 5485,
+   "reason": "5% reduced Hiveblood."
+  },
+  {
+   "id": 19732,
+   "reason": "10% additional item."
+  },
+  {
+   "id": 18694,
+   "reason": "10% additional item. Ring Womb."
+  },
+  {
+   "id": 53276,
+   "reason": "5% of Breach Rings become Refined Breach Rings."
+  },
+  {
+   "id": 18569,
+   "reason": "10% additional item."
+  },
+  {
+   "id": 26951,
+   "reason": "Resistance Modifiers have Minimum Modifier Level 40."
+  }
+ ],
+ "temple:notes": [
+  {
+   "id": 6151,
+   "choice": "Temple Currency",
+   "reason": "Atziri's Vault holds one more reward. The option sets its type."
+  }
+ ],
+ "ritual:notes": [
+  {
+   "id": 39561,
+   "choice": "Tainted",
+   "reason": "Tainted Rituals offer Belts, Charms and Flasks once Spreading Darkness is taken."
+  }
+ ]
+}

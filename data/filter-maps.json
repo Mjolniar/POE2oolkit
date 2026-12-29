@@ -1,0 +1,143 @@
+{
+ "about": "Tables and limits of the loot filter for maps (src/filterMaps.js). Prices and build demand come from the program.",
+ "asOf": "2026-12-28",
+ "limits": {
+  "show": 2,
+  "sound": 10,
+  "loud": 30,
+  "lowStack": 3,
+  "thin": 100,
+  "thinTo": 5,
+  "uniqueSound": 5,
+  "demand": 20,
+  "asks": 2,
+  "own": 30,
+  "coldBase": 5,
+  "coldClass": 4,
+  "manyChecks": 20,
+  "coldShare": 0.1,
+  "loudShare": 0.4,
+  "area": 79,
+  "gold": 2000,
+  "baseLevel": 60,
+  "goodBase": 70,
+  "fastWeapon": [
+   "Two Hand Swords"
+  ]
+ },
+ "fallback": {
+  "about": "Weapon and off-hand classes of a build with no known weapon. classes: where the class of the build is known and it has no profile, this many of its weapon classes from data/class-roster.json count, the most used first.",
+  "weapon": [
+   "Two Hand Swords"
+  ],
+  "offhand": [
+   "Tower Shields"
+  ],
+  "classes": 3
+ },
+ "made": {
+  "about": "The tables asks, own, seen and rare were made for a build with these item classes and this defence. Such a build gets no bases, item classes or attack rate from its profile (data/class-builds.json).",
+  "classes": [
+   "none"
+  ],
+  "defence": [
+   "none"
+  ]
+ },
+ "speed": {
+  "about": "Top roll of increased Attack Speed on the weapon, in percent, by item class (data/mod-tiers.json). level: lowest drop level of a base in the rule for fast weapons (M7). limits.fastWeapon: classes whose bases are held against the attack rate of the worn weapon. The other classes count when the profile of the build names an attack rate.",
+  "level": 65,
+  "roll": {
+   "Bows": 19,
+   "Crossbows": 19,
+   "Daggers": 28,
+   "One Hand Maces": 28,
+   "One Hand Swords": 28,
+   "Quarterstaves": 28,
+   "Spears": 28,
+   "Talismans": 28,
+   "Traps": 19,
+   "Two Hand Maces": 28,
+   "Two Hand Swords": 28
+  }
+ },
+ "asks": {
+  "about": "Empty in this edition.",
+  "bases": {}
+ },
+ "own": {
+  "about": "Empty in this edition.",
+  "bases": {}
+ },
+ "seen": {
+  "about": "Empty in this edition.",
+  "bases": {}
+ },
+ "rare": {
+  "about": "listed: classes with a list of bases by trade asks. The other weapon and off-hand classes of a loaded build take the bases from drop level goodBase, and those a build guide wants from drop level baseLevel. goodBase is a choice: the sword bases with asks have drop level 72 to 79, the tower shields 65 to 80. anyBase: the value does not come from the base. hide4: hidden at tier 4 when no loaded build uses the class.",
+  "listed": [
+   "Two Hand Swords",
+   "Tower Shields"
+  ],
+  "anyBase": [
+   "Foci",
+   "Gloves",
+   "Quivers",
+   "Sceptres",
+   "Staves",
+   "Wands"
+  ],
+  "hide4": [
+   "Bucklers",
+   "Crest Shields",
+   "Quarterstaves",
+   "Talismans",
+   "Targes",
+   "Two Hand Maces"
+  ],
+  "rings": {
+   "loud": [
+    "Gold Ring"
+   ],
+   "quiet": [
+    "Amethyst Ring"
+   ],
+   "hide": [
+    "Iron Ring",
+    "Lazuli Ring"
+   ]
+  },
+  "swords": {
+   "all": [
+    "Holy Longsword",
+    "Lithe Blade"
+   ],
+   "tier3": [
+    "Ancestral Sword",
+    "Balanced Longsword",
+    "Greatsword",
+    "Khanda",
+    "Ornate Longsword",
+    "Tyrant Blade"
+   ]
+  }
+ },
+ "magic": {
+  "about": "Bases on top of the start bases of craft targets.",
+  "bases": [],
+  "rings": [
+   "Gold Ring",
+   "Prismatic Ring"
+  ],
+  "amuletLevel": 75
+ },
+ "normal": [],
+ "uniques": {
+  "about": "Empty in this edition.",
+  "starts": []
+ },
+ "thin": {
+  "about": "Empty in this edition.",
+  "units": {}
+ }
+}

@@ -1,0 +1,306 @@
+{
+  "note": "Rooms of Atziri's Temple for the page Temple rooms (renderer/trees.js). Room texts: game 1.0.1. rank is a judgement for one state (for). Prices are not in this file: item names a row of the stored price table. src names the entries of sources. gain is a stat of the biome's Adept node in data/atlas-tree.json.",
+  "v": 1,
+  "game": "1.0.1",
+  "built": "2026-12-28",
+  "for": "level 94, tier 15 maps, currency",
+  "sources": {
+    "exiledb": { "short": "exiledb (1.0.1)", "name": "exiledb.com/tools/temple", "of": "patch 1.0.1", "read": "2026-12-28" },
+    "thgl": { "short": "th.gl (2026-12-12)", "name": "pathofexile2.th.gl, All Atziri's Temple Rooms", "of": "updated 2026-12-12", "read": "2026-12-28" },
+    "u4n": { "short": "u4n (2026-12-28)", "name": "u4n.com, list of restricted rooms", "of": "updated 2026-12-28", "read": "2026-12-28" },
+    "poe2db": { "short": "poe2db (0.4.0)", "name": "poe2db.tw, Atziri's Temple", "of": "game 0.4.0", "read": "2026-12-28" },
+    "poevault": { "short": "poe-vault (0.4)", "name": "poe-vault.com, Fate of the Vaal guide", "of": "game 0.4", "read": "2026-12-28" },
+    "aoeah": { "short": "aoeah (0.5)", "name": "aoeah.com, Vaal Temple cheat sheet", "of": "game 0.5, 2026-06-17", "read": "2026-12-28" },
+    "gamesgg": { "short": "games.gg (2026-12-24)", "name": "games.gg, Atziri farming guide", "of": "2026-12-24", "read": "2026-12-28" },
+    "hotfix": { "short": "1.0.1 and Hotfix 5", "name": "poepatchnotes.com and metaroad.gg, 1.0.1 and Hotfix 5", "of": "2026-12-25", "read": "2026-12-28" },
+    "atlas": { "short": "atlas tree (1.0.1)", "name": "data/atlas-tree.json, Temple and biome nodes", "of": "game 1.0.1.2.2", "read": "2026-12-28" }
+  },
+  "restricted": [
+    {
+      "id": "royal", "name": "Royal Access Chamber", "kind": "", "rank": 1, "max": 1,
+      "effect": "Completion opens Atziri's Chamber.",
+      "reward": "The Atziri fight and Atziri's Vault.",
+      "why": "It opens Atziri's Chamber. Without it there is no Atziri fight.",
+      "good": "You want to fight Atziri. Only one can exist in a temple.",
+      "skip": "You do not fight Atziri in this temple.",
+      "src": ["exiledb", "thgl", "u4n", "aoeah"]
+    },
+    {
+      "id": "extraction", "name": "Extraction Chamber", "kind": "", "rank": 2, "item": "Orb of Extraction",
+      "effect": "Holds the Extraction Workbench. It destroys an equipment item and returns its augments.",
+      "reward": "The workbench, or an Orb of Extraction taken in its place.",
+      "why": "Take the workbench as an Orb of Extraction.",
+      "good": "The Orb of Extraction has a high price, or you own an item with a costly rune in it.",
+      "skip": "The orb is cheap and you have no such item.",
+      "src": ["thgl", "u4n", "poevault", "aoeah", "gamesgg"]
+    },
+    {
+      "id": "currency", "name": "Kishara's Vault", "kind": "Currency Vault", "rank": 3,
+      "effect": "Holds Rare Treasury Chests with currency.",
+      "reward": "Random currency. No source gives an amount.",
+      "why": "Rare Treasury Chests with random currency.",
+      "good": "You want currency that needs no sale.",
+      "skip": "A card with a known price of 1 Divine Orb or more is there.",
+      "src": ["exiledb", "thgl", "u4n", "aoeah"]
+    },
+    {
+      "id": "lineage", "name": "Vault of Reverence", "kind": "Lineage Gems Vault", "rank": 4, "list": "LineageSupportGems", "listName": "Lineage Support Gems",
+      "effect": "Holds a Historic Chest with a random Lineage Support Gem.",
+      "reward": "One random Lineage Support Gem.",
+      "why": "One random Lineage Support Gem.",
+      "good": "You accept a random result. Some gems have a very high price.",
+      "skip": "You want a known reward.",
+      "src": ["exiledb", "thgl", "u4n"]
+    },
+    {
+      "id": "augments", "name": "Jiquani's Vault", "kind": "Augments Vault", "rank": 5, "list": "Runes", "listName": "Runes",
+      "effect": "Holds a Rune Cache with runes.",
+      "reward": "Random runes. A list of 2026-12-28 says one endgame rune. The pages for game 1.0.1 give no level. No source lists the runes it can hold.",
+      "why": "Random runes.",
+      "good": "You accept a random result, or your gear needs runes.",
+      "skip": "You want a known reward.",
+      "src": ["exiledb", "thgl", "u4n"]
+    },
+    {
+      "id": "tablets", "name": "Tablet Research Vault", "kind": "Tablets Vault", "rank": 6, "item": "Ancient Infuser",
+      "effect": "Holds the Corrupted Precursor Machine. It changes a Tablet unpredictably.",
+      "reward": "The machine, or an Ancient Infuser taken in its place.",
+      "why": "Take the machine as an Ancient Infuser.",
+      "good": "No vault with currency or gems is on offer.",
+      "skip": "A better card is there. The infuser can be bought.",
+      "src": ["exiledb", "thgl", "u4n", "poevault"]
+    },
+    {
+      "id": "uniques", "name": "Ancient Reliquary Vault", "kind": "Uniques Vault", "rank": 7, "unique": true,
+      "effect": "Holds a Reliquary Display with one Unique item. The card names the Unique.",
+      "reward": "The Unique on the card.",
+      "why": "The value is the price of the Unique on the card.",
+      "good": "The Unique on the card has a high price, or your build uses it.",
+      "skip": "The Unique is cheap. Most Uniques are.",
+      "src": ["exiledb", "thgl", "u4n"]
+    },
+    {
+      "id": "forest", "name": "Terraforming Research: Forest", "kind": "Biome", "rank": 8, "biome": "Forest", "gain": "30% increased Rare Monsters",
+      "effect": "The temple also counts as a Forest Area.",
+      "reward": "Your Forest nodes of the atlas tree work in the temple.",
+      "good": "You fight Atziri in the same temple, or many rooms are still closed.",
+      "skip": "Most rooms are cleared, or a vault with a known price is there.",
+      "src": ["exiledb", "thgl", "atlas", "gamesgg"]
+    },
+    {
+      "id": "swamp", "name": "Terraforming Research: Swamp", "kind": "Biome", "rank": 9, "biome": "Swamp", "gain": "12% increased Rarity of Items Dropped by Unique Monsters",
+      "effect": "The temple also counts as a Swamp Area.",
+      "reward": "Your Swamp nodes of the atlas tree work in the temple.",
+      "good": "Swamp Mastery is set to Exalted Orbs that drop as Chaos Orbs.",
+      "skip": "Most rooms are cleared.",
+      "src": ["exiledb", "thgl", "atlas"]
+    },
+    {
+      "id": "mountain", "name": "Terraforming Research: Mountain", "kind": "Biome", "rank": 10, "biome": "Mountain", "gain": "20% increased Quantity of Items found in Chests",
+      "effect": "The temple also counts as a Mountain Area.",
+      "reward": "Your Mountain nodes of the atlas tree work in the temple.",
+      "good": "The temple has a Smithy, a Sacrificial Chamber or a Sealed Vault that is still closed.",
+      "skip": "The rooms with chests are cleared.",
+      "src": ["exiledb", "thgl", "atlas"]
+    },
+    {
+      "id": "water", "name": "Terraforming Research: Water", "kind": "Biome", "rank": 11, "biome": "Water", "gain": "20% increased Magic Monsters",
+      "effect": "The temple also counts as a Water Area.",
+      "reward": "Your Water nodes of the atlas tree work in the temple.",
+      "good": "Water Mastery is set to currency in chests and rooms with chests are still closed.",
+      "skip": "The rooms with chests are cleared.",
+      "src": ["exiledb", "thgl", "atlas"]
+    },
+    {
+      "id": "grass", "name": "Terraforming Research: Grass", "kind": "Biome", "rank": 12, "biome": "Grass", "gain": "6% increased Pack Size",
+      "effect": "The temple also counts as a Grass Area.",
+      "reward": "Your Grass nodes of the atlas tree work in the temple.",
+      "good": "Many rooms are still closed and no vault is left.",
+      "skip": "Any vault or the Extraction Chamber is there.",
+      "src": ["exiledb", "thgl", "atlas"]
+    },
+    {
+      "id": "desert", "name": "Terraforming Research: Desert", "kind": "Biome", "rank": 13, "biome": "Desert", "gain": "15% increased chance to have an Additional Rare Monster",
+      "effect": "The temple also counts as a Desert Area.",
+      "reward": "Your Desert nodes of the atlas tree work in the temple.",
+      "good": "The Desert nodes of the atlas tree are taken.",
+      "skip": "No Desert node is taken.",
+      "src": ["exiledb", "thgl", "atlas"]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "corruption", "name": "Corruption Chamber", "rank": 1, "from": 1,
+      "names": ["Crimson Hall", "Catalyst of Corruption", "Locus of Corruption", "Rapture of Corruption"],
+      "stat": "Rare Monsters: increased chance of Monster Modifiers", "values": ["10%", "25%", "35%", "40%"],
+      "three": "One more Corrupted Abomination.",
+      "device": "Tier 1 and 2: Corruption Altar (Vaal Orb). Tier 3: Corruption Instiller.", "item": ["Architect's Orb"],
+      "up": "Thaumaturge, Sacrificial Chamber", "gives": "",
+      "good": "It can reach Tier 3.", "skip": "Neither upgrade room can stand beside it.",
+      "src": ["exiledb", "thgl", "poe2db"]
+    },
+    {
+      "id": "sacrificial", "name": "Sacrificial Chamber", "rank": 2, "from": 1,
+      "names": ["Altar of Sacrifice", "Hall of Offerings", "Apex of Oblation", "Empyrean of Blood"],
+      "stat": "Increased amount of Rare Chests", "values": ["15%", "30%", "45%", "50%"],
+      "three": "One more High Priest.",
+      "device": "Tier 3: Morphology Mechanism.", "item": ["Vaal Cultivation Orb"],
+      "up": "No room. Quipolatl's Medallion adds a tier.", "gives": "Generator, Thaumaturge, Corruption Chamber",
+      "good": "Always. It upgrades three rooms and adds chests.", "skip": "It would stand beside none of the three rooms.",
+      "src": ["exiledb", "thgl", "poe2db"]
+    },
+    {
+      "id": "smithy", "name": "Smithy", "rank": 3, "from": 1,
+      "names": ["Bronzeworks", "Chamber of Iron", "Golden Forge", "Immaculate Forge"],
+      "stat": "Chests: more Item Rarity", "values": ["15%", "30%", "45%", "50%"],
+      "device": "Tier 1: Forging Workbench (quality). Tier 2: Forging Mechanism (socket). Tier 3: Masterwork Forge, one of four versions.",
+      "item": ["Vaal Catalysing Infuser", "Vaal Blacksmith's Infuser", "Vaal Armourer's Infuser", "Vaal Arcanist's Infuser"], "oneOf": true,
+      "up": "Golem Works, 1 Generator", "gives": "Armoury",
+      "good": "Chests are left to open, or it can reach Tier 3.", "skip": "The rooms with chests are cleared.",
+      "src": ["exiledb", "thgl", "poe2db"]
+    },
+    {
+      "id": "thaumaturge", "name": "Thaumaturge", "rank": 4, "from": 1,
+      "names": ["Thaumaturge's Laboratory", "Thaumaturge's Cuttery", "Thaumaturge's Cathedral", "Thaumaturge's Culmination"],
+      "stat": "Increased effect of Corruption Chambers, Treasure Vaults and Sacrificial Chambers", "values": ["8%", "15%", "22%", "25%"],
+      "three": "One more Quadrilla Sergeant.",
+      "device": "Tier 2: Gemcutting Mechanism (gem quality). Tier 3: Gem Corrupter.", "item": ["Crystallised Corruption"],
+      "up": "Sacrificial Chamber", "gives": "Generator, Alchemy Lab, Corruption Chamber",
+      "good": "It stands beside a Corruption Chamber or an Alchemy Lab.", "skip": "It would stand alone.",
+      "src": ["exiledb", "thgl", "poe2db"]
+    },
+    {
+      "id": "alchemy", "name": "Alchemy Lab", "rank": 5, "from": 1,
+      "names": ["Chamber of Souls", "Core Machinarium", "Grand Phylactory", "Decorous Phylactory"],
+      "stat": "Increased Rarity of Items Dropped by Monsters", "values": ["10%", "25%", "35%", "40%"],
+      "three": "50% increased Gold (60% at Tier 4).",
+      "device": "Tier 3: Soul Core Infuser.", "item": ["Core Destabiliser"],
+      "up": "Thaumaturge (up to 2)", "gives": "Armoury",
+      "good": "You clear the temple after it stands. The rarity counts for the whole temple.", "skip": "Most rooms are cleared.",
+      "src": ["exiledb", "thgl", "poe2db"]
+    },
+    {
+      "id": "vault", "name": "Sealed Vault", "also": "Treasure Vault", "rank": 6, "from": 0,
+      "stat": "25% increased Rarity of Items Dropped by Monsters",
+      "device": "Chests by the rooms around it. It goes when the central vault is opened.",
+      "up": "No tiers", "gives": "",
+      "good": "It stands between rooms of a high tier.", "skip": "The rooms around it are empty or of a low tier.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "legion", "name": "Legion Barracks", "rank": 7, "from": 2,
+      "names": ["Viper's Loyals", "Elite Legion", "Unmatched Legionnaires"],
+      "stat": "Increased Rare Monsters", "values": ["25%", "35%", "40%"],
+      "up": "Armoury, Spymaster", "gives": "", "turns": "Garrison beside a Spymaster becomes this room. A Synthflesh Lab turns it into a Transcendent Barracks.",
+      "good": "You want more Rare Monsters. It starts at Tier 2.", "skip": "A Synthflesh Lab would stand beside it.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "commander", "name": "Commander", "rank": 8, "from": 1,
+      "names": ["Commander's Chamber", "Commander's Hall", "Commander's Headquarters", "Commander's Station"],
+      "stat": "Rare Monsters: increased Effectiveness", "values": ["10%", "25%", "35%", "40%"],
+      "up": "Garrison (up to 3), Transcendent Barracks (up to 3)", "gives": "Garrison",
+      "good": "It stands beside a Garrison: each upgrades the other.", "skip": "Rare Monsters kill you. They get harder.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "golem", "name": "Golem Works", "rank": 9, "from": 1,
+      "names": ["Workshop", "Automaton Lab", "Stone Legion", "Precision of Science"],
+      "stat": "Increased effect of Garrisons, Commanders, Armouries, Smithies and Legion Barracks", "values": ["8%", "15%", "22%", "25%"],
+      "three": "One more Royal Sentinel.",
+      "up": "2 Generators", "gives": "Smithy",
+      "good": "It stands beside a Smithy.", "skip": "The temple has no Smithy.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "generator", "name": "Generator", "rank": 10, "from": 1,
+      "names": ["Dynamo", "Shrine of Empowerment", "Solar Nexus", "Infinite Horizon"],
+      "stat": "Construct Monsters: increased Effectiveness", "values": ["10%", "25%", "35%", "40%"],
+      "three": "One more Royal Colossus.",
+      "device": "Gives Power to rooms near it. The range grows with the tier.",
+      "up": "Thaumaturge, Sacrificial Chamber", "gives": "A tier for a powered Smithy, Synthflesh Lab, Transcendent Barracks or Golem Works",
+      "good": "A Smithy or a Golem Works is in its range.", "skip": "No room in its range uses Power.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "garrison", "name": "Garrison", "rank": 11, "from": 1,
+      "names": ["Guardhouse", "Barracks", "Hall of War", "Warrior Assembly"],
+      "stat": "Increased number of Monster Packs", "values": ["8%", "12%", "16%", "20%"],
+      "three": "Normal Monsters: 15% increased Effectiveness (10% at Tier 2, 18% at Tier 4).",
+      "up": "Commander, Armoury", "gives": "Commander", "turns": "Beside a Spymaster it becomes a Legion Barracks. Beside a Synthflesh Lab it becomes a Transcendent Barracks.",
+      "good": "You need a path that also adds monsters.", "skip": "A better room can stand there.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "spymaster", "name": "Spymaster", "rank": 12, "from": 1,
+      "names": ["Spymaster's Study", "Hall of Shadows", "Omnipresent Panopticon", "Espionage Core"],
+      "stat": "Increased effect of Generators, Synthflesh Labs, Flesh Surgeons, Transcendent Barracks and Alchemy Labs", "values": ["8%", "15%", "22%", "25%"],
+      "three": "One more Unchained Beast.",
+      "up": "The defeat of other Spymasters", "gives": "Legion Barracks", "turns": "A Garrison beside it becomes a Legion Barracks.",
+      "good": "A Garrison or an Alchemy Lab is in the temple.", "skip": "Neither is there.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "transcendent", "name": "Transcendent Barracks", "rank": 13, "from": 2,
+      "names": ["Steelflesh Quarters", "Collective Legion", "Chamber of the Perfected"],
+      "stat": "Increased Magic Monsters", "values": ["25%", "35%", "40%"],
+      "up": "Synthflesh Lab, 1 Generator", "gives": "Commander", "turns": "A Garrison or a Legion Barracks beside a Synthflesh Lab becomes this room.",
+      "good": "It stands beside a Commander.", "skip": "It would replace a Legion Barracks.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "surgeon", "name": "Flesh Surgeon", "rank": 14, "from": 1,
+      "names": ["Surgeon's Ward", "Surgeon's Theatre", "Surgeon's Symphony", "Surgical Glory"],
+      "stat": "Unique Monsters: increased Effectiveness", "values": ["10%", "20%", "30%", "35%"],
+      "up": "Synthflesh Lab", "gives": "Synthflesh Lab",
+      "good": "You need its medallions: Tier 3 can drop Juatalotli's, Hayoxi's and Estazunti's.", "skip": "You fight Atziri or the Architect in this temple. Unique Monsters get harder.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "armoury", "name": "Armoury", "rank": 15, "from": 1,
+      "names": ["Depot", "Arsenal", "Gallery", "Royal Reserves"],
+      "stat": "Humanoid Monsters: increased Effectiveness", "values": ["10%", "25%", "35%", "40%"],
+      "up": "Smithy, Alchemy Lab", "gives": "Garrison, Legion Barracks",
+      "good": "It stands beside a Garrison or a Legion Barracks.", "skip": "It would stand alone.",
+      "src": ["exiledb", "thgl"]
+    },
+    {
+      "id": "synthflesh", "name": "Synthflesh Lab", "rank": 16, "from": 1,
+      "names": ["Prosthetic Research", "Synthflesh Sanctum", "Crucible of Transcendence", "Supremacy of Function"],
+      "stat": "Monsters grant increased Experience", "values": ["10%", "20%", "30%", "35%"],
+      "up": "Flesh Surgeon, 1 Generator", "gives": "Flesh Surgeon, Transcendent Barracks", "turns": "A Garrison or a Legion Barracks beside it becomes a Transcendent Barracks.",
+      "good": "You want experience.", "skip": "You want currency.",
+      "src": ["exiledb", "thgl"]
+    }
+  ],
+  "fixed": [
+    { "name": "Architect's Chamber", "text": "The defeat of the Architect opens Xipocado's Console. The console places the Restricted Rooms." },
+    { "name": "Atziri's Chamber", "text": "The boss room at the end. The Royal Access Chamber opens it." }
+  ],
+  "nodes": [
+    { "id": "56804", "name": "Expanded Designs", "yes": "One more placement.", "no": "It gives one more placement." },
+    { "id": "32210", "name": "Secrets of the Ancients", "yes": "Terraforming Research cards are in the offer. Since 1.0.1 each one gives one more placement, for any Restricted Room. Hotfix 5 of 2026-12-25 turned that off for a time. No source of 2026-12-28 says that it is back. The number on the console counts.", "no": "Terraforming Research cards are not in the offer." },
+    { "id": "40651", "name": "Protected Treasures", "yes": "50% chance of more chests or items in a Restricted Room.", "no": "It gives a 50% chance of more chests or items in a Restricted Room." },
+    { "id": "48293", "name": "Royal Prerogative", "yes": "15% chance that a Restricted Room does not destabilise.", "no": "It gives a 15% chance that a Restricted Room does not destabilise." },
+    { "id": "9471", "name": "Transcendent Progress", "yes": "Rooms can reach Tier 4.", "no": "Rooms stop at Tier 3." }
+  ],
+  "medallions": [
+    { "name": "Estazunti's Medallion", "text": "One more Restricted Room card after the Architect." },
+    { "name": "Hayoxi's Medallion", "text": "Rerolls a Restricted Room." },
+    { "name": "Quipolatl's Medallion", "text": "Raises the tier of a room. It does not stack." },
+    { "name": "Juatalotli's Medallion", "text": "Prevents the next destabilisation of a room." },
+    { "name": "Uromoti's Medallion", "text": "Adds the room that it names." },
+    { "name": "Puhuarte's Medallion", "text": "Rerolls the room cards. Restricted Rooms are not included." },
+    { "name": "Zantipi's Medallion", "text": "Adds one random Waystone modifier to the temple. The number falls by 1 for every 10 temples opened." }
+  ],
+  "rules": [
+    "A Restricted Room destabilises once it is accessible. Its reward is there once.",
+    "A Restricted Room pays when a path reaches it.",
+    "Tier 3 and 4 of Alchemy Lab, Thaumaturge, Corruption Chamber and Sacrificial Chamber: the room destabilises once its device is used."
+  ],
+  "open": [
+    "A device taken as an item: named by two pages of game 0.4. For the Extraction Chamber and the Tablet Research Vault also by a list of 2026-12-28. It was not checked in the game.",
+    "Contents of Kishara's Vault, Jiquani's Vault and the Vault of Reverence: no source has counts or chances.",
+    "Biome nodes: which of their stats work in the temple was not checked in the game."
+  ]
+}

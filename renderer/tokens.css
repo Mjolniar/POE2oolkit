@@ -1,0 +1,30 @@
+/* ===== Exile Toolkit: one palette for every window =====
+   Flat dark. No gradients, no glow, no serif. Colour marks a state: green for a price or an active switch,
+   yellow for a caution, red for an error. Every window loads this file first. */
+:root {
+  --xt-bg: #16181c;            /* window and panel */
+  --xt-bg-over: rgba(22, 24, 28, 0.96); /* panels that sit over the game */
+  --xt-bg-raised: #1d2026;     /* card, row group */
+  --xt-bg-control: #262a31;    /* button, input */
+  --xt-bg-hover: #2f343d;
+  --xt-line: #2c313a;
+  --xt-line-strong: #3d4450;
+  --xt-text: #d9dde3;
+  --xt-strong: #f2f4f7;        /* headings, item names */
+  --xt-dim: #a0a9b5;           /* labels, secondary text */
+  --xt-off: #969fab;           /* skipped, disabled */
+  --xt-good: #7ddc8a;
+  --xt-good-bg: #1f2a22;
+  --xt-warn: #e8c15a;
+  --xt-warn-bg: #2b2718;
+  --xt-bad: #f08085;
+  --xt-info: #6cb0ff;
+  --xt-gamble: #c79bf2;
+  --xt-rare: #f0e080;
+  --xt-magic: #8f9bff;
+  --xt-unique: #d9894a;
+  --xt-font: "Segoe UI", system-ui, Arial, sans-serif;
+  --xt-mono: Consolas, "Courier New", monospace;
+  --xt-radius: 6px;
+}
+::placeholder { color: var(--xt-dim); opacity: 1; }

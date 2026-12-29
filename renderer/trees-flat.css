@@ -1,0 +1,8 @@
+/* Tree maps inside the overlay: the shared palette (tokens.css) in place of the page's own light and dark palettes.
+   trees.html loads this file after trees.css. The published page (scripts/trees/build-trees.js) leaves it out. */
+:root, :root[data-theme], :root:not([data-theme="light"]) {
+  --bg: var(--xt-bg); --panel: var(--xt-bg-raised); --ink: var(--xt-text); --muted: var(--xt-dim); --line: var(--xt-line); --edge: var(--xt-line-strong);
+  --taken: #e3a93a; --taken-soft: #46371a; --plan: #41c8b8; --plan-soft: #143330; --harder: #f27461; --hit: #b79cff;
+  --display: var(--xt-font); --body: var(--xt-font);
+  color-scheme: dark;
+}

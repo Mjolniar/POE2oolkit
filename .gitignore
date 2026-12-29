@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+logs/
+backups/
+data/tree-art/
+*.zip
+*.log

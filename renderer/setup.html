@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build setup</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="setup.css">
+</head>
+<body>
+<main>
+  <h1>Build setup</h1>
+  <p class="lead">Paste a Mobalytics build link or character link, one per line. The app reads skills, tree and gear from it. A newer version of the guide is read with Refresh on the Settings page.</p>
+  <div class="row" role="group" aria-labelledby="countName">
+    <span id="countName" class="dim">Players</span>
+    <button type="button" id="one" aria-pressed="false">1 player</button>
+    <button type="button" id="two" aria-pressed="false">2 players</button>
+  </div>
+  <div id="players"></div>
+</main>
+<footer>
+  <p id="note" role="status"></p>
+  <button type="button" id="save" disabled>Save and start</button>
+</footer>
+<!-- One section for each player. setup.js fills in the number and the names of the fields. -->
+<template id="player">
+  <section>
+    <h2></h2>
+    <label class="blk">Mobalytics links, one per line
+      <textarea class="links" rows="2" spellcheck="false" placeholder="https://mobalytics.gg/poe-2/builds/..."></textarea>
+    </label>
+    <label class="blk inline">Character name
+      <input class="name" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Read at a level up">
+    </label>
+    <div class="row">
+      <button type="button" class="load">Load build</button>
+      <span class="state" role="status"></span>
+    </div>
+    <div class="build" hidden>
+      <h3></h3>
+      <p class="facts dim"></p>
+      <table>
+        <thead><tr><th scope="col">Stage</th><th scope="col">Start level</th><th scope="col">Levels</th><th scope="col" class="num">Skills</th><th scope="col" class="num">Passives</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="dim">Start level: empty takes the level from the guide, shown in grey. A typed level counts before it.</p>
+    </div>
+  </section>
+</template>
+<script src="setup.js"></script>
+</body>
+</html>

@@ -1,0 +1,395 @@
+{
+ "note": "Atlas Master boards. Each board has 12 options in four rows of three and 4 points. Option names and numbers: poe2db, patch 1.0. Picks fit an atlas for tier 15 and 16 maps.",
+ "boards": [
+  {
+   "key": "hilda",
+   "title": "Atlas Master: Hilda's Hunting",
+   "note": "Load at one death or fewer in 10 maps. 4 points, 12 options. One Master is active at a time. Options and the active Master can be changed for free before a map. With fewer than 4 points, take the picks whose rows are open. Options are listed by row; the left to right order in game can differ.",
+   "plan": "Picks for the 4 points",
+   "alt": "Swap-in options",
+   "rows": [
+    {
+     "unlock": "Row 1 opens with point 1: talk to Hilda at Hilda's Campsite, then kill the first Great Beast in the map she marks.",
+     "options": [
+      {
+       "name": "Breeding Season",
+       "stats": [
+        "15% increased Rare Monsters",
+        "Rare Monsters have 25% increased chance of Monster Modifiers"
+       ],
+       "pick": 1,
+       "reason": "More Rare monsters in every map. Adds to Adaptive Biology and Mutating Monsters on the main tree."
+      },
+      {
+       "name": "Mighty Prey",
+       "stats": [
+        "25% chance to upgrade Map Bosses to Powerful Map Bosses"
+       ],
+       "alt": 1,
+       "harder": 1,
+       "reason": "Replaces Contagious Carrion in maps without Essences. A Powerful Map Boss drops a Waystone one tier higher than the map."
+      },
+      {
+       "name": "Contagious Carrion",
+       "stats": [
+        "Essences have 25% chance to transfer to a random Unique Monster when the Essence Monster is slain"
+       ],
+       "pick": 2,
+       "reason": "Fits the three Essence nodes on the main tree: Edict's Aftermath, Multi-Dimensional Lattice, Essence Dowsing."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 2 opens with point 2: kill the second Great Beast with a Waystone of tier 5 or higher.",
+     "options": [
+      {
+       "name": "Dangerous Game",
+       "stats": [
+        "Rogue Exiles have 20% chance to flee to an adjacent Map and upgrade their Equipment"
+       ],
+       "alt": 3,
+       "reason": "Fits Fellow Outcasts and Dressed in Fineries on the main tree. The exile has to be found again in the next map."
+      },
+      {
+       "name": "Soul Eaters",
+       "stats": [
+        "Map Bosses have 2% increased Effectiveness per 100 Power of Monsters slain in the Area"
+       ],
+       "harder": 1,
+       "reason": "Not picked. The map boss gets stronger with every monster killed first."
+      },
+      {
+       "name": "Will of the Draíocht",
+       "stats": [
+        "Azmeri Spirits cannot Possess Rare Monsters"
+       ],
+       "reason": "Not picked. Spirits then go to Unique monsters only. Pairs with Call of the Spirits."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 3 opens with point 3: kill the third Great Beast with a Waystone of tier 10 or higher.",
+     "options": [
+      {
+       "name": "Call of the Spirits",
+       "stats": [
+        "Possessed Unique Monsters have 0.5% chance per empowerment to release Spirits on death"
+       ],
+       "reason": "Not picked. Needs Will of the Draíocht and a Spirit build of the atlas tree."
+      },
+      {
+       "name": "Ancient Inscriptions",
+       "stats": [
+        "8% increased effect of Explicit Modifiers on Tablets for each type of Tablet affecting the Map area"
+       ],
+       "pick": 3,
+       "reason": "24% with three Tablets of three different types. 8% with three Tablets of one type."
+      },
+      {
+       "name": "Lethal Adaptation",
+       "stats": [
+        "40% increased Effectiveness of Unique Monsters with Modifiers"
+       ],
+       "harder": 1,
+       "reason": "Not picked. Unique monsters with modifiers hit harder and have more life."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 4 opens with point 4: kill the fourth Great Beast with a Waystone of tier 15 or higher.",
+     "options": [
+      {
+       "name": "Patient Battue",
+       "stats": [
+        "25% chance 1 Rare Monster is replaced by a random Map Boss",
+        "5% chance 3 additional Rare Monsters are replaced by a random Map Boss"
+       ],
+       "alt": 2,
+       "harder": 1,
+       "reason": "Replaces Contagious Carrion for more map bosses per map. Pairs with Mighty Prey."
+      },
+      {
+       "name": "Gutting and Skinning",
+       "stats": [
+        "Pinnacle Bosses may be scavenged for 5% chance to drop an additional Unique item",
+        "1% chance Unique Monsters may be scavenged for a Unique item"
+       ],
+       "reason": "Not picked. 1% per Unique monster is a small return in maps."
+      },
+      {
+       "name": "Claimed Territories",
+       "stats": [
+        "Overlord's Influence and Overlord's Domain Atlas Passive Skills have 45% chance to add twice as much content"
+       ],
+       "pick": 4,
+       "reason": "Changes the nodes Overlord's Influence and Overlord's Domain of the main tree. Needs at least one of them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "jado",
+   "title": "Atlas Master: Jado's Spycraft",
+   "note": "Load for three Tablets of one type, or for Strongbox maps. 4 points, 12 options. One Master is active at a time. Options and the active Master can be changed for free before a map. Anomaly maps need a Waystone of tier 6 or higher and one death fails the map. Options are listed by row; the left to right order in game can differ.",
+   "plan": "Picks for the 4 points",
+   "alt": "Swap-in options",
+   "rows": [
+    {
+     "unlock": "Row 1 opens with point 1: complete the Sealed Vault anomaly map.",
+     "options": [
+      {
+       "name": "Trove Seekers",
+       "stats": [
+        "100% increased amount of Rare Chests",
+        "Strongboxes have 100% increased chance to be Unique"
+       ],
+       "pick": 1,
+       "reason": "Twice as many Rare Chests in every map. Needs no atlas node."
+      },
+      {
+       "name": "In The Wrong Hands",
+       "stats": [
+        "Powerful Map Bosses drop an additional unique item"
+       ],
+       "alt": 3,
+       "reason": "One more unique from each Powerful Map Boss. Counts only in maps that have one."
+      },
+      {
+       "name": "Unexpected Missions",
+       "stats": [
+        "Corrupted Waystones open Maps with 1 additional random Modifier",
+        "Corrupted Waystones open a random Map Area when used on Basic Maps"
+       ],
+       "harder": 1,
+       "reason": "Not picked. The map area is random and the map gains one modifier."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 2 opens with point 2: complete a second anomaly map (The Jade Isles, Sacred Reservoir or Derelict Mansion, in any order).",
+     "options": [
+      {
+       "name": "Unforeseen Threats",
+       "stats": [
+        "5% chance on completing Maps for a nearby Anomaly Map to be revealed"
+       ],
+       "reason": "Not picked. Anomaly maps fail on one death."
+      },
+      {
+       "name": "Mysterious Gifts",
+       "stats": [
+        "Rare Strongbox Monsters have 5% chance to drop a Cryptic Key",
+        "Unique Monsters have 1% chance to drop a Cryptic Key"
+       ],
+       "alt": 1,
+       "reason": "Replaces Long Days in Strongbox maps."
+      },
+      {
+       "name": "Secrets of the Azmeri",
+       "stats": [
+        "Players that kill Possessed monsters are Possessed by one Non-Released Spirit for 2 seconds per 10 empowerment of the Azmeri Spirit",
+        "Players may only be Possessed by one Azmeri Spirit this way",
+        "50% reduced maximum empowerment of Azmeri Spirits"
+       ],
+       "reason": "Not picked. Halves the maximum empowerment that Delwyn's Tracking and Light of the Draíocht build toward."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 3 opens with point 3: complete a third anomaly map.",
+     "options": [
+      {
+       "name": "Partial Translations",
+       "stats": [
+        "Randomly gain between 0 and 40% increased effect of Explicit Modifiers on Tablets"
+       ],
+       "pick": 3,
+       "reason": "20% on average, rolled per map. Above the 8% that Hilda's Ancient Inscriptions gives for three Tablets of one type."
+      },
+      {
+       "name": "Stolen Relics",
+       "stats": [
+        "Unique Strongboxes may be the Legacy of the Order, dropping a Twilight Reliquary Key"
+       ],
+       "alt": 2,
+       "reason": "Replaces Partial Translations in Strongbox maps. Trove Seekers doubles the chance of a Unique Strongbox."
+      },
+      {
+       "name": "Long Days",
+       "stats": [
+        "20% more chance of Random Extra Content"
+       ],
+       "pick": 2,
+       "reason": "More Breaches and Delirium mirrors per map. Goes with points in those two atlas trees."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 4 opens with point 4: complete the fourth anomaly map.",
+     "options": [
+      {
+       "name": "Keen Appraisal",
+       "stats": [
+        "50% increased Exceptional Items found"
+       ],
+       "pick": 4,
+       "reason": "Exceptional bases have an extra rune socket or quality over 20%."
+      },
+      {
+       "name": "Untold Histories",
+       "stats": [
+        "35% increased chance to find Lineage Supports",
+        "Pinnacle Bosses take 35% less Damage",
+        "Pinnacle Bosses have 50% increased chance to drop Lineage Supports"
+       ],
+       "harder": 1,
+       "reason": "Not picked for maps. For pinnacle boss runs only."
+      },
+      {
+       "name": "Ancient Activations",
+       "stats": [
+        "Powerful Map Bosses have 5% chance to add an Ancient Modifier to a nearby Map"
+       ],
+       "reason": "Not picked. 5% per Powerful Map Boss."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "doryani",
+   "title": "Atlas Master: Doryani's Science",
+   "note": "Suggested active Master at more than one death in 10 maps, with Stitch the Flesh. Leave out picks 3 and 4 then: both make monsters stronger. Also for pinnacle bosses and Citadels. 4 points, 12 options. One Master is active at a time. Options and the active Master can be changed for free before a map. Options are listed by row; the left to right order in game can differ.",
+   "plan": "Picks for the 4 points",
+   "alt": "Swap-in options",
+   "rows": [
+    {
+     "unlock": "Row 1 opens with point 1: cleanse the first Corrupted Nexus (kill the map boss and the Source of Corruption).",
+     "options": [
+      {
+       "name": "Stitch the Flesh",
+       "stats": [
+        "Your Maps have an additional Revival, up to 6"
+       ],
+       "pick": 1,
+       "reason": "One more revive in every map. The one Master option that counts in Grand Expeditions."
+      },
+      {
+       "name": "Archaic Corruption",
+       "stats": [
+        "13% chance when Corrupting Essences to Corrupt them an additional time",
+        "Monsters released from Essences are Corrupted"
+       ],
+       "alt": 1,
+       "harder": 1,
+       "reason": "Replaces Disengaged Safeties in Essence maps. Fits the three Essence nodes on the main tree."
+      },
+      {
+       "name": "Evolutionary Pressure",
+       "stats": [
+        "1% increased Rarity of Items Dropped by Monsters per Explicit Modifier on the Map",
+        "2% increased Effectiveness of Monsters per Explicit Modifier on the Map",
+        "Rare Monsters have a 3% increased chance of Monster Modifiers per Explicit Modifier on the Map"
+       ],
+       "pick": 3,
+       "harder": 1,
+       "reason": "A Waystone with 6 modifiers gives 6% rarity and 12% monster Effectiveness."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 2 opens with point 2: cleanse a second Corrupted Nexus.",
+     "options": [
+      {
+       "name": "Improved Calibration",
+       "stats": [
+        "Waystones have 25% more effect of Prefix Modifiers or 25% more effect of Suffix Modifiers when opening Maps"
+       ],
+       "pick": 2,
+       "reason": "25% more effect on one half of the Waystone's modifiers."
+      },
+      {
+       "name": "Disengaged Safeties",
+       "stats": [
+        "Map Areas are Irradiated"
+       ],
+       "pick": 4,
+       "harder": 1,
+       "reason": "An Irradiated area is one level higher, so monsters and item levels are one higher."
+      },
+      {
+       "name": "Careful Procurement",
+       "stats": [
+        "Magic Monster Packs have 35% chance to have an additional Modifier"
+       ],
+       "harder": 1,
+       "reason": "Not picked. Adds modifiers to Magic packs only."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 3 opens with point 3: cleanse a third Corrupted Nexus.",
+     "options": [
+      {
+       "name": "Volatile Connection",
+       "stats": [
+        "15% chance areas are Cleansed or Corrupted"
+       ],
+       "reason": "Not picked. The result is random per map."
+      },
+      {
+       "name": "Mechanical Guardians",
+       "stats": [
+        "Non-Unique Strongboxes are guarded by a dormant Construct",
+        "These Strongboxes only roll Modifiers which apply to the Construct",
+        "Opening the Strongbox activates the Construct",
+        "Strongboxes have 2% increased Item Quantity per Modifier"
+       ],
+       "reason": "Not picked. For Strongbox maps, after Treasured Caches and Symbiotic Strongboxes of the main tree."
+      },
+      {
+       "name": "Hidden Patterns",
+       "stats": [
+        "10% chance when completing a Map to make nearby Maps accessible"
+       ],
+       "alt": 3,
+       "reason": "For Citadel hunting. Opens nearby maps without a path to them."
+      }
+     ]
+    },
+    {
+     "unlock": "Row 4 opens with point 4: kill the Immured Fury in the Cleansed map Doryani marks.",
+     "options": [
+      {
+       "name": "Head of the Snake",
+       "stats": [
+        "Pinnacle Bosses have 25% chance to drop an additional Unique item",
+        "Players may not Revive during Pinnacle Boss Encounters",
+        "Powerful Map Bosses have 5% chance when defeated to reveal a nearby Citadel"
+       ],
+       "alt": 2,
+       "harder": 1,
+       "reason": "For pinnacle boss and Citadel runs. No revive in pinnacle fights while it is active."
+      },
+      {
+       "name": "Dam the River",
+       "stats": [
+        "Azmeri Spirits may Influence Rare monsters",
+        "Azmeri Spirits only Possess monsters after reaching maximum empowerment"
+       ],
+       "reason": "Not picked. For a Spirit build of the atlas tree."
+      },
+      {
+       "name": "Remnants of Greatness",
+       "stats": [
+        "Map Bosses have 20% chance to be guarding a Precursor Terraformer which can be used to change the biome of a group of maps nearby"
+       ],
+       "reason": "Not picked. Changes the biome of nearby maps; adds no loot."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

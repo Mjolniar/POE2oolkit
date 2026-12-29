@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas and passive trees</title>
+<meta name="claude:search" content="Maps of the Path of Exile 2 skill trees for one character: the passive tree with the ascendancy tree, the main atlas tree, the six league atlas trees and the Genesis Tree. Each tree is drawn from game data with the taken nodes filled in and the planned next nodes numbered. Pan, zoom, search for a node and click it to read its text. Also called a passive tree planner or atlas tree route.">
+<!-- web-fonts -->
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="trees.css">
+<link rel="stylesheet" href="trees-flat.css">
+</head>
+<body>
+<header>
+  <div class="titleRow">
+    <h1>Atlas and passive trees</h1>
+    <span class="sub" id="sub">Loading tree data.</span>
+  </div>
+  <nav id="tabs" aria-label="Trees"></nav>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <canvas id="map" tabindex="0" role="application" aria-label="Tree map" aria-describedby="mapHelp"></canvas>
+    <p class="vh" id="mapHelp">Arrow keys move the map. Plus and minus zoom. Shift with an arrow key selects the next node in that direction. Escape clears the selection.</p>
+    <p class="vh" id="said" aria-live="polite"></p>
+    <div class="tools" id="tools">
+      <input id="find" type="search" placeholder="Find a node or stat" aria-label="Find a node or stat" title="Enter: the next result. Shift and Enter: the one before.">
+      <span class="hits" id="hits" aria-live="polite"></span>
+      <button id="zin" aria-label="Zoom in">+</button>
+      <button id="zout" aria-label="Zoom out">&minus;</button>
+      <button id="fitMine">Show my points</button>
+      <button id="fitAll">Show whole tree</button>
+      <button id="goNext">Show next step</button>
+      <button id="names" aria-pressed="true">Names</button>
+    </div>
+    <p class="wait" id="wait">Loading tree data.</p>
+    <div class="tip" id="tip"></div>
+  </div>
+  <aside id="side" aria-label="Route">
+    <div class="lists" id="lists">
+      <section>
+        <div class="counts" id="counts"></div>
+        <p class="note" id="points"></p>
+        <p class="note" id="check"></p>
+        <ul class="note bad" id="problems" hidden></ul>
+      </section>
+      <section id="nextBox" hidden></section>
+      <section id="routeBox">
+        <h2 id="planName">Steps</h2>
+        <p class="note" id="routeNote" hidden></p>
+        <ol class="route" id="route"></ol>
+      </section>
+      <details id="gateBox" hidden>
+        <summary id="gateName">Maps the log does not show</summary>
+        <h3 id="gateTitle">Maps to enter first</h3>
+        <ul class="gates" id="gates"></ul>
+      </details>
+      <section id="orderBox" hidden>
+        <h2>Where to spend points</h2>
+        <p class="note" id="orderState" role="status"></p>
+        <div class="orderHead" id="orderHead" aria-hidden="true"><span>Tree</span><span title="The game log does not hold this number. Read it on the atlas screen.">Free points</span><span>Next</span></div>
+        <ul class="orders" id="orders"></ul>
+        <details id="rankBox">
+          <summary>Your content, best first <span class="chip" id="orderFrom"></span></summary>
+          <ol class="ranks" id="ranks"></ol>
+          <div class="bar">
+            <select id="rankMore" aria-label="Content to add to the ranking"></select>
+            <button class="act" id="rankAdd">Add</button>
+            <button class="act" id="rankReset" hidden>Default order</button>
+          </div>
+          <p class="note">Chances and drop values are not known.</p>
+        </details>
+      </section>
+      <section id="betterBox" hidden>
+        <h2>Suggested points <span class="chip">estimate</span></h2>
+        <div class="bar">
+          <div class="seg" id="aims" role="group" aria-label="Goal of the plan">
+            <button data-key="damage" aria-pressed="true">Damage</button>
+            <button data-key="defence" aria-pressed="false">Defence</button>
+          </div>
+          <label class="field">Enemy <select id="enemy"></select></label>
+        </div>
+        <p class="note" id="planState" role="status"></p>
+        <div id="planBody">
+          <div class="facts" id="planSum"></div>
+          <ol class="moves" id="moves"></ol>
+          <p class="note" id="planLater"></p>
+          <p class="note" id="routeNow"></p>
+        </div>
+        <div class="bar">
+          <button class="act main" id="usePlan">Use as the route</button>
+          <button class="act" id="fileRoute" hidden>Use the saved route</button>
+          <button class="act" id="again" hidden>Calculate again</button>
+        </div>
+        <div id="gemBox" hidden>
+          <h3>Gem levels</h3>
+          <p class="note">The gem levels set the attributes that are needed. Type the level of each gem without levels from items.</p>
+          <ul class="gems" id="gems"></ul>
+          <details id="gemMore">
+            <summary id="gemRest">Other gems</summary>
+            <ul class="gems" id="gemsMore"></ul>
+          </details>
+        </div>
+        <details id="baseBox">
+          <summary>What the estimate uses</summary>
+          <ul class="note list" id="basis"></ul>
+        </details>
+      </section>
+      <section id="refundBox" hidden>
+        <h2>Refunds</h2>
+        <ol class="route refund" id="refund"></ol>
+      </section>
+      <details id="altBox" hidden>
+        <summary id="altName">Second plan</summary>
+        <p class="note" id="altNote" hidden></p>
+        <ul class="note bad" id="altBad" hidden></ul>
+        <ol class="route alt" id="altRoute"></ol>
+      </details>
+      <details id="offBox" hidden>
+        <summary id="offName">Taken, not in the guide</summary>
+        <ol class="route off" id="off"></ol>
+      </details>
+      <details>
+        <summary>Key</summary>
+        <div class="legend" id="legend"></div>
+        <p class="note" id="keyNote"></p>
+      </details>
+      <p class="note" id="treeNote"></p>
+      <p class="note" id="artNote" hidden></p>
+      <button class="reset" id="reset" hidden>Clear my marks on this tree</button>
+    </div>
+    <section class="sel" id="sel" aria-label="Selected node" hidden></section>
+  </aside>
+  <div class="rooms" id="rooms" hidden>
+    <div class="roomTop">
+      <section class="box">
+        <h2>Cards on Xipocado's Console</h2>
+        <div class="bar">
+          <span class="field" id="placeSay">Placements</span>
+          <div class="seg" id="placeN" role="group" aria-labelledby="placeSay" title="The console shows how many Restricted Rooms can be placed."></div>
+          <label class="field tick"><input id="atziri" type="checkbox"> Fight Atziri</label>
+          <button class="act" id="handClear">Clear cards</button>
+        </div>
+        <ul class="hand" id="hand"></ul>
+        <ul class="named" id="named"></ul>
+        <datalist id="uniqueNames"></datalist>
+      </section>
+      <section class="box picksBox">
+        <h2>Best picks</h2>
+        <ol class="picks" id="picks"></ol>
+        <p class="note" id="pickLeft"></p>
+        <p class="vh" id="pickSaid" aria-live="polite"></p>
+        <h2 class="gap">Your Temple tree</h2>
+        <div class="facts" id="templeNodes"></div>
+      </section>
+    </div>
+    <section>
+      <h2>Restricted Rooms, best first</h2>
+      <p class="note" id="roomJudged"></p>
+      <ol class="roomList" id="restricted"></ol>
+    </section>
+    <section>
+      <h2>Room cards, best first</h2>
+      <p class="note" id="roomTiers"></p>
+      <ol class="roomList" id="roomCards"></ol>
+    </section>
+    <details>
+      <summary>Medallions and rules</summary>
+      <div class="facts wide" id="medallions"></div>
+      <ul class="note list" id="roomRules"></ul>
+    </details>
+    <details>
+      <summary>Sources and open points</summary>
+      <ul class="note list" id="roomSources"></ul>
+      <ul class="note list" id="roomOpen"></ul>
+    </details>
+  </div>
+</main>
+<script src="../src/routeCheck.js"></script>
+<script src="treeDraw.js"></script>
+<script src="trees.js"></script>
+</body>
+</html>

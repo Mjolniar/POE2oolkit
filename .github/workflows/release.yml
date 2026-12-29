@@ -1,0 +1,110 @@
+# Builds a release from a version tag: the program zip, the two files of the update and the portable exe.
+# To release: set the version in package.json, commit, tag the commit with v and that version, push the tag.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+# What the repository holds and the app does not need. Both jobs take it out before they pack.
+env:
+  LEAVE_OUT: backups docs/plan-* scripts/audit test .github .gitignore
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash # ends a step on the first error, in a pipe too
+    env:
+      # The name of the program file.
+      APP: Exile Toolkit
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          HAS="$(node -p "require('./package.json').version")"
+          if [ "$VER" != "$HAS" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME and package.json has version $HAS"
+            exit 1
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Check the syntax
+        run: |
+          find main.js preload.js src renderer scripts -name '*.js' -print0 | xargs -0 -n 1 node --check
+
+      # win: the files of the program folder. The runtime has the version of electron-builder.yml, the same as the portable exe.
+      - name: Get the runtime
+        run: |
+          RUNTIME="$(sed -n 's/^electronVersion: *\([0-9.]*\).*/\1/p' electron-builder.yml)"
+          ZIP="electron-v$RUNTIME-win32-x64.zip"
+          FROM="https://github.com/electron/electron/releases/download/v$RUNTIME"
+          curl -fsSL --retry 3 -o "$ZIP" "$FROM/$ZIP"
+          curl -fsSL --retry 3 "$FROM/SHASUMS256.txt" | grep -F "*$ZIP" | sha256sum -c -
+          unzip -q "$ZIP" -d win
+          mv win/electron.exe "win/$APP.exe"
+          rm win/resources/default_app.asar
+
+      - name: Add the app
+        run: |
+          mkdir win/resources/app
+          git archive HEAD | tar -x -C win/resources/app
+          cd win/resources/app
+          rm -rf $LEAVE_OUT
+
+      # app-update.zip holds the files of resources/app. src/updater.js reads it and its checksum.
+      - name: Package
+        run: |
+          mkdir out
+          (cd win && zip -qr "../out/Exile-Toolkit-$VER.zip" .)
+          (cd win/resources/app && zip -qr "$GITHUB_WORKSPACE/out/app-update.zip" .)
+          (cd out && sha256sum app-update.zip > app-update.zip.sha256)
+          ls -la out
+
+      # A release that is there keeps its text and gets the files.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Exile Toolkit $VER for Windows
+          Portable: download Exile-Toolkit-$VER-portable.exe and run it. No install.
+          Folder build: download Exile-Toolkit-$VER.zip, unzip it, and run Exile Toolkit.exe."
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "Exile Toolkit $VER" --notes "$NOTES"
+          fi
+
+  # One exe that holds the app and its runtime (electron-builder.yml). It is added to the release made above.
+  portable:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the portable exe
+        shell: bash
+        run: |
+          mkdir stage
+          git archive HEAD | tar -x -C stage
+          cd stage
+          rm -rf $LEAVE_OUT
+          npx --yes electron-builder@25.1.8 --win portable --x64 --publish never
+          ls -la out
+
+      - name: Attach it to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" stage/out/Exile-Toolkit-*-portable.exe --clobber

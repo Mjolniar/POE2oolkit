@@ -1,0 +1,24 @@
+# Portable build: one exe that holds the app and its runtime. It unpacks to a temporary folder on each start.
+# Settings and captures stay in AppData and Documents, the same places the folder build uses.
+# Run: npx electron-builder@25.1.8 --win portable --x64 --publish never
+# asar is off: the app starts its PowerShell scripts from its own folder, and they must be plain files.
+electronVersion: 33.4.11
+asar: false
+npmRebuild: false
+directories:
+  output: out
+files:
+  - "**/*"
+  - "!out{,/**}"
+  - "!dist{,/**}"
+win:
+  icon: assets/icon.ico
+  target:
+    - target: portable
+      arch:
+        - x64
+# unpackDirName true: each start has its own temporary folder. With one folder for all starts a second start deletes the files of the
+# running program.
+portable:
+  unpackDirName: true
+  artifactName: Exile-Toolkit-${version}-portable.exe

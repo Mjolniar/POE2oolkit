@@ -1,0 +1,70 @@
+/* Price check window. Colours and fonts come from tokens.css. */
+html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: var(--xt-font); color: var(--xt-text); user-select: none; }
+/* One card per checked item. The page sets each card's left and top (priceLayout.js). */
+.stack { position: relative; width: 100%; height: 100%; }
+.card { position: absolute; box-sizing: border-box; padding: 6px; }
+/* Short form, used when the columns are full: name, verdict or estimate, the upgrade line, a low confidence, countdown and buttons. */
+.card.short .sub, .card.short .lines > :not(.low), .card.short .rows, .card.short .rest { display: none; }
+.card.short .verdict { margin: 4px 0 2px; font-size: 16px; }
+.box { padding: 10px 14px 9px; background: var(--xt-bg-over); border: 1px solid var(--xt-line-strong); border-radius: var(--xt-radius); }
+.hd { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ttl { font-size: 15px; font-weight: 600; color: var(--xt-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: 11px; color: var(--xt-dim); }
+.x { border: 0; background: transparent; color: var(--xt-dim); font-size: 16px; line-height: 1; cursor: pointer; padding: 5px 10px; margin: -5px -8px -5px 0; }
+.x:hover { color: var(--xt-strong); }
+.verdict { margin: 6px 0 6px; padding: 5px 9px; font-size: 18px; font-weight: 600; border-radius: 4px; background: var(--xt-bg-control); }
+.verdict.k-div { background: var(--xt-good-bg); color: var(--xt-good); }
+.verdict.k-ex { background: var(--xt-warn-bg); color: var(--xt-warn); }
+.verdict.k-skip, .verdict.k-none { color: var(--xt-text); }
+.verdict.k-wait, .verdict.k-unknown { color: var(--xt-text); }
+.verdict.k-est { color: var(--xt-dim); font-style: italic; }
+/* The item is an upgrade for the build: one line under the verdict. */
+.up { margin: 0 0 4px; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--xt-good); }
+.up:empty { display: none; }
+.lines { font-size: 12px; color: var(--xt-text); line-height: 1.45; }
+/* A line with a short label: label on the left, text on the right. */
+.lines .kv { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 8px; padding: 1px 0; }
+.lines .kv .k { color: var(--xt-dim); }
+.lines .warn { color: var(--xt-warn); }
+.lines .good { color: var(--xt-good); }
+.lines .lv { font-weight: 600; }
+/* Craft base check: shown when a craft can start from the item. */
+.base { margin-top: 6px; padding: 5px 9px; font-size: 12px; line-height: 1.45; border-left: 3px solid var(--xt-good); background: var(--xt-bg-control); border-radius: 0 4px 4px 0; }
+.base .bh { font-weight: 600; color: var(--xt-good); }
+.base.b-near { border-left-color: var(--xt-warn); }
+.base.b-near .bh { color: var(--xt-warn); }
+.base.b-open { border-left-color: var(--xt-line-strong); }
+.base.b-open .bh { color: var(--xt-strong); }
+.base .kv { display: grid; grid-template-columns: 62px minmax(0, 1fr); column-gap: 8px; padding: 1px 0; }
+.base .kv .k { color: var(--xt-dim); }
+.card.short .base .bl { display: none; }
+.card.short .base { margin-top: 2px; padding: 2px 9px; }
+.eta { font-size: 12px; color: var(--xt-warn); line-height: 1.45; }
+.rows { margin-top: 6px; }
+.row { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; font-size: 12px; border-top: 1px solid var(--xt-line); }
+.row .l { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .p { flex: none; min-width: 120px; max-width: 64%; text-align: right; color: var(--xt-dim); }
+.row.off .l, .row.off .p { color: var(--xt-off); }
+.rest { margin-top: 5px; font-size: 11px; color: var(--xt-off); line-height: 1.4; max-height: 47px; overflow: hidden; }
+.ft { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin: 3px -8px -5px; padding: 5px 8px; }
+.btn { font: 600 13px var(--xt-font); color: var(--xt-strong); background: var(--xt-bg-control); border: 1px solid var(--xt-line-strong); border-radius: 4px; padding: 7px 12px; min-height: 32px; cursor: pointer; white-space: nowrap; }
+.btn:hover, .btn2:hover { background: var(--xt-bg-hover); }
+.btn2 { font: 600 12px var(--xt-font); color: var(--xt-text); background: transparent; border: 1px solid var(--xt-line-strong); border-radius: 4px; padding: 7px 12px; min-height: 32px; cursor: pointer; white-space: nowrap; }
+.btn2.craft { color: var(--xt-good); }
+.btn2.copy { color: var(--xt-strong); }
+.card.short .more { display: none !important; }
+.rest:empty { display: none; }
+/* The pointer is on this card or on a later one: the card keeps its height and its button row its place (price.js, keep). Lines that
+   need more room are cut. What cannot be cut line by line, such as the countdown of a card in the short form, is cut at the end of .mid: it
+   moves no button row. */
+.card.keep .box { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.card.keep .box > * { flex: none; }
+.card.keep .mid { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.card.keep .mid > * { flex: none; }
+.card.keep .lines, .card.keep .base, .card.keep .rows, .card.keep .rest { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.card.keep .ft { box-sizing: border-box; margin-top: auto; align-content: flex-start; overflow: hidden; }
+/* The searches that are left: one line that closes the box of the newest card (price.js, LEFT_H). */
+.left { position: absolute; z-index: 1; box-sizing: border-box; margin: 0 6px; padding: 3px 14px 5px; font-size: 12px; line-height: 17px; color: var(--xt-dim); background: var(--xt-bg); border: 1px solid var(--xt-line-strong); border-top: 0; border-radius: 0 0 var(--xt-radius) var(--xt-radius); pointer-events: none; }
+.left.warn { color: var(--xt-warn); }
+/* Beside the buttons while 150 px are free, else on a line of its own. */
+.foot { flex: 1 1 150px; min-width: 0; font-size: 11px; color: var(--xt-dim); }

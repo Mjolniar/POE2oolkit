@@ -1,0 +1,28 @@
+{
+ "note": "Gear goals of single builds, and rules of the gear plan. src/gearPlan.js reads them. builds: a build is named by its ascendancy, its main skill (skill) and, when it is there, a part of its guide address (guide). A build that is not in the list gets its goals from its profile (src/buildProfile.js): one for each slot with lines, key piece:<slot>. A main skill the user has picked that is another one than skill turns the written goals off. rules: arrowClasses, the item classes that fire arrows, reloadClasses, the item classes with a reload time, keyLines, the lines that make an item the one of the guide: the search asks for them and an item without one is no upgrade. gold: the gold for one refund at each character level. The rest of this note is about builds. The figures of runes, idols and instils on the page are worked out from the worn items. steps: the order of the list of next steps, one entry for each step. {item}: the name of the worn item. buy: names in the table of stack prices. unit: what the price buys. before: what one more price is for, more: its text, {before} is the price. gain: an estimate of 2026-12-28, sure: a rule of the game. needs: what has to be true for the step. info: what else to know. adds: a support gem that raises an attribute need, { attr, gem: the skill it goes in, name: the support gem, instead: the support of the guide that is not in after the step }. The Gems page shows the supports with the done steps in, and the attribute need counts them. line: what a jewel needs to be the goal, { has: a part of the line, min: its lowest figure }. A jewel under it stays a jewel to replace. serves: the key of the step this one is for. tick: the label of the button that takes the step off the list. options: the jewels to buy for one step. They and the jewel steps stand in the order of damage for each Divine. asks: unsold offers read on the day in asked, count: the listings, ask: the lowest and the usual ask in Divine, limit: the most to pay in Divine. damage: percent against an empty socket, rare: against a good rare jewel, both after the rune, idol and instil steps. trade: the search. The program adds the limit as the highest price. gems: gems that can be in use in the last stage and are not in the guide. They count with their needs from data/gem-needs.json.",
+ "rules": {
+  "arrowClasses": [
+   "Bows"
+  ],
+  "reloadClasses": [
+   "Crossbows"
+  ],
+  "keyLines": [
+   "^Trigger ",
+   "^Grants Skill: ",
+   " of Glory on use$"
+  ]
+ },
+ "gold": {
+  "92": 5952,
+  "93": 6412,
+  "94": 6889,
+  "95": 7383,
+  "96": 7895,
+  "97": 8425,
+  "98": 8974,
+  "99": 9542,
+  "100": 10129
+ },
+ "builds": []
+}
