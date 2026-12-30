@@ -147,7 +147,8 @@ async function stages() {
     const flasks = await read('flasks'), F = /Charms and flasks of the guide(.*?)Protection/.exec(flasks);
     check('flasks: no search before the character has the level of the item', !!F && /Ultimate Life Flask[^\[]*\| From level 60/.test(F[1]) && p.doc.querySelectorAll('#bdGuideFlasks [data-act="flaskTrade"]').map((e) => e.attrs['data-guide']).join() === 'charm1', [F && F[1], p.doc.querySelectorAll('#bdGuideFlasks [data-act="flaskTrade"]').map((e) => e.attrs['data-guide'])].join());
     const gems = await read('gems');
-    check('gems: a skill in two gems says so in the list of gems to cut', /War Banner[^|]*\| 2 gems: one in Cyclone, one with its own supports/.test(gems), gems.slice(0, 900));
+    const cuts = p.doc.querySelector('#bdMissing').innerHTML;
+    check('gems: a skill in two gems says so in the list of gems to cut', /War Banner[^|]*?2 gems: one in Cyclone, one with its own supports/.test(cuts), cuts.slice(0, 900));
     const sheet = await read('character');
     check('stage in use: no line names another stage', !/For the current stage/.test(sheet) && !/This is my stage/.test(sheet), sheet.slice(0, 300));
     x.stub.send('action', x.page(), { type: 'view', pid: 0, idx: 2 }); await p.wait(60);

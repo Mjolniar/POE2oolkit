@@ -86,6 +86,7 @@ function makeLogEvents(d) {
     d.levelOf(ev, i >= 0);
     if (!ev.backfill) d.pushTrees();
     if (i < 0) return;
+    d.playsNow(i, ev);
     d.ours(); // the passives of the log count from here on
     d.newCharacter(i, ev, lineBefore, before);
 
@@ -138,7 +139,7 @@ function makeLogEvents(d) {
     watcher.on('login', (ev) => {
       // The character list was open: the passives of the character are read once more. The first read does it at its end.
       if (ev && !ev.backfill) {
-        if (d.playerCount() === 1) { refill.add(0); d.refillNow(); }
+        d.refillAll();
         d.pushAll();
         d.saveState();
       }
@@ -148,6 +149,7 @@ function makeLogEvents(d) {
     watcher.on('level', bindAndLevel);
     watcher.on('death', (ev) => { session.deathSeen(ev); if (!ev.backfill) d.pushAll(); });
     watcher.on('passive', (ev) => passiveSeen(ev, kept));
+    watcher.on('area', d.areaSeen);
     watcher.on('zone', zoneSeen);
     watcher.on('status', (s) => { d.setStatus(s); d.pushAll(); });
     watcher.on('backfilled', () => {

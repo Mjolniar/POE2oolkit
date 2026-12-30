@@ -138,28 +138,12 @@
   }
 
   // ---------- messages ----------
-  let toastTimer = null, lastText = '', lastAt = 0, audio = null;
-  function chime() {
-    if ((sec.nav || {}).sound === false) return;
-    try {
-      if (!audio) audio = new AudioContext();
-      const tone = new OscillatorNode(audio, { type: 'triangle', frequency: 523.25 }), volume = new GainNode(audio, { gain: 0 });
-      const start = audio.currentTime + 0.02;
-      tone.frequency.setValueAtTime(784, start + 0.14);
-      volume.gain.setTargetAtTime(0.1, start, 0.01);
-      volume.gain.setTargetAtTime(0, start + 0.3, 0.09);
-      tone.connect(volume);
-      volume.connect(audio.destination);
-      tone.start(start);
-      tone.stop(start + 0.9);
-    } catch (_) { /* no sound device */ }
-  }
+  let toastTimer = null, lastText = '', lastAt = 0;
   // t: { text, kind, ms, act, acts: [act] }. The program sends a message once per player: the same text within a second is one message.
   function toast(t) {
     const now = Date.now();
     if (!t || !t.text || (t.text === lastText && now - lastAt < 1000)) return;
     lastText = t.text; lastAt = now;
-    if (t.kind === 'unlock' || t.kind === 'level' || t.kind === 'phase') chime();
     put($('toast'), '<span>' + K.esc(t.text) + '</span>' + K.answer(t.act) + (t.acts || []).map(K.answer).join(''));
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => put($('toast'), ''), t.ms || toastMs(t.text));

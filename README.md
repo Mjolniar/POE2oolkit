@@ -10,7 +10,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 |---|---|
 | Price check | Ctrl+D on an item in the game shows an estimate, then a price from trade listings, with an amount to list at |
 | Currency exchange | Ctrl+D on an item in the currency exchange window shows its poe.ninja price |
-| Build | Reads a Mobalytics PoE 2 guide of any class from its link. Shows gear, gems, passives, quests and the next steps for the level of the character |
+| Build | Reads a Mobalytics PoE 2 guide of any class from its link. Shows gear, gems, skill keys, passives, quests and the next steps for the level of the character |
 | Gear | Compares copied items with the worn ones: damage, life, resistances, requirements |
 | Atlas | Atlas trees, Genesis Tree, atlas masters and temple rooms, with routes |
 | Loot filter | Writes a filter for the build and one for maps, on top of NeverSink's filter |
@@ -58,7 +58,8 @@ Settings has the list of the keys of the program. All of them except Ctrl+D can 
 - Screen: one picture of the game's monitor for each press of the scan key, and for a press of Ctrl+D that gave no copy, read with the text recognition of Windows. It stays on the PC.
 - Game log `Client.txt`: levels, passives, zones and deaths.
 - Input: on Ctrl+D the program releases D and presses C once, so the game copies the item. It sends no click and no other key.
-- Game: its memory and files are not read or changed. The loot filter is a new file in the filter folder.
+- Game settings: the file `poe2_production_Config.ini` in the game folder of Documents is read for the skill keys. It is not changed.
+- Game: its memory is not read or changed. The program changes no file of the game. The loot filter is a new file in the filter folder.
 - Network: the trade site, poe.ninja, mobalytics.gg and GitHub. No account, no cookie of yours and no telemetry.
 - Grinding Gear Games does not certify third-party tools. Use is at your own judgment.
 

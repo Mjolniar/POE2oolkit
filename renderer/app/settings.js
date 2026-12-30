@@ -27,7 +27,7 @@ window.Pages.settings = (() => {
       item('Character', K.field('charName', 'value', s.char, { label: 'Character name', hint: 'Read at a level up' }) + K.act('level', '-', { delta: -1 }, { title: 'Level down' }) + '<span>Lv ' + K.esc(s.level) + '</span>' + K.act('level', '+', { delta: 1 }, { title: 'Level up' })) +
       (s.needName ? K.line('The guide names no class. Type the character name. The level is read after that.', 'bad') : s.noLine ? K.line('The game log has no level up of this name. Check the spelling.', 'warn') : '') +
       item('Guide', K.dim('Read ' + stamp(g.at)) + K.act('refreshGuides', g.busy ? 'Reading' : 'Refresh', null, { off: g.busy })) + g.errors.map((e) => K.line(typeof e === 'string' ? e : e.message || e.url || '', 'bad')).join('') +
-      item('Players', s.players ? K.choice('set', 'playerCount', 'n', s.players, [[1, '1'], [2, '2']], { label: 'Players' }) : K.act('playerCount', 'Add a second player', { n: 2 }, { title: 'Two characters on one screen, each with its own build' }));
+      item('Players', s.players ? K.choice('set', 'playerCount', 'n', s.players, [[1, '1'], [2, '2']], { label: 'Players' }) + K.choice('set', 'beside', 'on', s.beside ? 1 : 0, [[0, 'My characters, one at a time'], [1, 'Two people on this screen']], { label: 'Who plays' }) + (s.beside ? '' : K.dim('In the game') + K.choice('set', 'plays', 'i', s.plays, [[0, 'P1'], [1, 'P2']], { label: 'In the game' })) : K.act('playerCount', 'Add a second player', { n: 2 }, { title: 'A second character with its own build' }));
   }
   // The path of the log can be typed when the log is not found, or after "Change".
   const game = (s, ctx) => K.head('Game') + item('League', K.field('ui', 'league', s.league, { label: 'League', cls: 'long' })) +
@@ -38,7 +38,6 @@ window.Pages.settings = (() => {
   const look = (s) => K.head('Window') +
     item('Colour', s.look.themes.map((t) => K.act('ui', THEMES[t] || t, { theme: t }, { cls: 'swatch t-' + t, more: ' aria-pressed="' + (t === s.look.theme) + '"' })).join('')) +
     item('Text', K.choice('set', 'ui', 'scale', s.look.scale, SCALES.concat(SCALES.includes(s.look.scale) ? [] : [s.look.scale]).sort((a, b) => a - b).map((n) => [n, Math.round(n * 100) + '%']), { label: 'Text size' })) +
-    item('Sound', K.toggle('ui', 'Sound on level up', s.look.sound, { sound: !s.look.sound })) +
     (s.screens > 1 ? item('Monitor', K.act('moveDash', 'Move to the next monitor')) : '');
   // Change: the program gives its keys back and waits for the new keys, 15 seconds at most.
   function hotkeys(s) {

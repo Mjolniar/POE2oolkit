@@ -153,6 +153,41 @@ tr[data-act]:hover, tr[data-do]:hover { background: var(--xt-bg-control); }
 .k-off { --mark: #ff9d42; }
 .k-refund { --mark: #f27461; }
 
+/* ---------- skills, laid out as the skills panel of the game ---------- */
+.g-str { --gem: var(--xt-str); --fill: var(--xt-str-fill); color: var(--xt-str); }
+.g-dex { --gem: var(--xt-dex); --fill: var(--xt-dex-fill); color: var(--xt-dex); }
+.g-int { --gem: var(--xt-int); --fill: var(--xt-int-fill); color: var(--xt-int); }
+.cap { margin-right: 6px; font-variant-numeric: tabular-nums; }
+.cap.warn { color: var(--xt-warn); }
+.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 10px; margin: 10px 0; }
+.skills .skill { min-width: 0; margin: 0; padding: 0; overflow: hidden; background: var(--xt-bg-raised); border: 1px solid var(--xt-line-strong); border-radius: var(--xt-radius); }
+.skill header { display: flex; align-items: baseline; gap: 10px; padding: 6px 12px; background: var(--xt-bg-control); border-bottom: 1px solid var(--xt-line); }
+.skill h3 { margin: 0; color: var(--xt-strong); font-size: 14px; }
+.skill > p { margin: 0; padding: 0 12px 8px; }
+.skills .full { border-color: var(--xt-line); }
+.sockets { display: grid; grid-template-columns: 68px repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 10px 12px; list-style: none; }
+.gem { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.25; text-align: center; }
+.gem b { color: var(--xt-text); font-weight: 400; overflow-wrap: anywhere; }
+.gem span { color: var(--xt-dim); }
+.gem.cut span, .gem.other span { color: var(--xt-warn); }
+.disc { display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; min-height: 0; padding: 0; border: 2px solid var(--gem, var(--xt-dim)); border-radius: 50%; background: var(--fill, var(--xt-bg-control)); color: var(--xt-strong); font-weight: 600; }
+.disc:disabled { opacity: 1; cursor: default; }
+.big .disc { width: 54px; height: 54px; border-width: 3px; }
+.cut .disc, .other .disc, .later .disc { background: none; border-style: dashed; color: inherit; }
+.gem.later { opacity: 0.6; }
+.shut .disc { border: 1px solid var(--xt-line-strong); background: none; opacity: 0.5; }
+.key .g-have::before { background: var(--xt-dim); }
+.key .g-cut::before { box-sizing: border-box; background: none; border: 2px dashed var(--xt-warn); }
+.key li:last-child::before { content: none; }
+
+/* ---------- skill bar and the use of the skills ---------- */
+.bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.bar .gem { width: 104px; padding: 8px 4px; gap: 6px; background: var(--xt-bg-control); border: 1px solid var(--xt-line); border-radius: var(--xt-radius); }
+.bar kbd { color: var(--xt-text); }
+.bar .disc { font-style: normal; }
+.use li { align-items: flex-start; }
+.use li > :first-child { flex: 0 0 104px; text-align: center; }
+
 /* ---------- box over the page ---------- */
 #cover { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; background: rgba(10, 11, 13, 0.72); }
 #box { width: min(460px, 90vw); padding: 16px 18px; background: var(--xt-bg-raised); border: 1px solid var(--xt-line-strong); border-radius: var(--xt-radius); }

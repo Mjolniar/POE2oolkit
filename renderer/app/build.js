@@ -1,9 +1,9 @@
 'use strict';
-// Build: the character against the guide. Sub pages: Character, Gear, Charms and flasks, Gems, Passive tree.
+// Build: the character against the guide. Sub pages: Character, Gear, Charms and flasks, Gems, How to play, Passive tree.
 // The figures come from src/main/appState.js (build). The tree is drawn by renderer/treeDraw.js from data/tree.js.
 window.Pages.build = (() => {
   const K = window.Kit;
-  const SUBS = [['character', 'Character'], ['gear', 'Gear'], ['flasks', 'Charms and flasks'], ['gems', 'Gems'], ['tree', 'Passive tree']];
+  const SUBS = [['character', 'Character'], ['gear', 'Gear'], ['flasks', 'Charms and flasks'], ['gems', 'Gems'], ['play', 'How to play'], ['tree', 'Passive tree']];
   const ELE = [['fire', 'Fire'], ['cold', 'Cold'], ['lightning', 'Lightning'], ['chaos', 'Chaos']], ATTR = [['str', 'Str'], ['dex', 'Dex'], ['int', 'Int']];
   const LABEL = Object.fromEntries(ELE.concat(ATTR));
   const subOf = (ctx) => (SUBS.some(([k]) => k === ctx.ui.sub) ? ctx.ui.sub : 'character');
@@ -14,11 +14,12 @@ window.Pages.build = (() => {
     gear: '<section id="bdCopied"></section><section id="bdSum"></section><section id="bdGear"></section><section id="bdJewels"></section><section id="bdSquire"></section><section id="bdTyped"></section>',
     flasks: '<section id="bdCopied"></section><section id="bdFlasks"></section><section id="bdGuideFlasks"></section><div class="cols"><section id="bdCharms"></section><section id="bdSlots"></section></div>',
     gems: '<section id="bdPick"></section>GEMS<div class="cols even"><section id="bdNext"></section><section id="bdVendor"></section></div>',
+    play: '<section id="bdKeys"></section><section id="bdUse"></section><section id="bdPlayNote"></section>',
     tree: '<div class="cols tree"><div class="stage" id="bdMap"></div><div class="col side"><section id="bdNode"></section><section id="bdTree"></section><section id="bdAsc"></section></div></div>'
   };
   const frame = (b, ctx) => (b.none ? '<section id="bdNone"></section>' : '<div class="subs"><div id="bdSubs" class="row"></div><div id="bdStage" class="row"></div></div><section id="bdFirst"></section>' + BODY[subOf(ctx)].replace('GEMS', gemParts(b)));
   // The gems to cut stand first while one is missing.
-  const gemParts = (b) => { const l = ['<section id="bdMissing"></section>', '<section id="bdGems"></section>']; return (b.gems.missing.length ? l : l.reverse()).join(''); };
+  const gemParts = () => '<section id="bdGems"></section><section id="bdMissing"></section>';
 
   // ---------- top ----------
   const subs = (ctx) => SUBS.map(([k, t]) => K.use('sub', t, { sub: k }, { cls: 'tab', more: ' aria-pressed="' + (k === subOf(ctx)) + '"' })).join('');
@@ -349,10 +350,9 @@ window.Pages.build = (() => {
   }
   function missing(b, ctx) {
     const g = b.gems, rows = g.missing;
-    return K.head('Gems to cut', K.dim(rows.length ? g.have + ' of ' + g.need + ' in hand' : 'All ' + g.need + ' gems in hand.')) +
-      (rows.length ? scan(b, '', 'Open the skills panel in the game, then press') + K.table([['Gem'], ['Cut from', 'dim'], ['Action', 'acts']], rows.map((x) => ({ cells: [K.esc(x.name) + (x.later ? ' <span class="dim">level ' + x.later + '</span>' : '') + (x.copies ? '<div class="dim">' + K.esc(x.copies) + '</div>' : ''), K.esc(x.from + (x.level > 1 ? ', level ' + x.level : '')), K.act('gemOwned', 'In hand', { name: x.name }) + K.act('pin', 'Pin', { k: 'gem', id: x.name, name: x.name }, { title: 'Show it in the next steps' })] }))) +
-        (g.usable.length > 1 ? K.row(K.use('allGems', 'Mark ' + g.usable.length + ' usable gems in hand')) : '') : '') +
-      (g.got.length ? K.fold('got', g.got.length + ' in hand', '<ul class="chips">' + g.got.map((n) => '<li>' + K.act('gemOwned', n, { name: n }, { title: 'Take it off the list' }) + '</li>').join('') + '</ul>', ctx.open) : '') + K.line(g.special.length ? 'From other sources: ' + comma(g.special) : '', 'dim');
+    return (rows.length ? K.fold('cut', 'List of gems to cut (' + rows.length + ')', K.table([['Gem'], ['Type'], ['Goes in'], ['Cut from', 'dim'], ['Action', 'acts']], rows.map((x) => ({ cells: [K.esc(x.name) + (x.later ? ' <span class="dim">level ' + x.later + '</span>' : '') + (x.copies ? '<div class="dim">' + K.esc(x.copies) + '</div>' : ''), K.esc(x.type || ''), K.esc((x.into || []).join(', ')), K.esc(x.from + (x.level ? ', level ' + x.level + ' or higher' : '')), K.act('gemOwned', 'In hand', { name: x.name })] }))) +
+        (g.usable.length > 1 ? K.row(K.use('allGems', 'Mark ' + g.usable.length + ' usable gems in hand')) : ''), ctx.open) : '') +
+      (g.got.length ? K.fold('got', g.got.length + ' in hand', '<ul class="chips">' + g.got.map((n) => '<li>' + K.act('gemOwned', n, { name: n, off: 1 }, { title: 'Take it off the list' }) + '</li>').join('') + '</ul>', ctx.open) : '');
   }
   // The level of a skill gem: from its copy, or typed. A skill of an item or of the ascendancy has no gem and no field.
   const LEVEL = 'Level of the skill gem. A copied gem fills it in. Empty: not known';
@@ -361,18 +361,61 @@ window.Pages.build = (() => {
     return [K.field('gemLevel', 'value', o && o.level ? o.level : '', { kind: 'number', cls: 'short', values: { name: r.skill }, hint: r.skill === g.main ? g.top : null, label: 'Level of ' + r.skill, title: LEVEL }),
       !o ? 'gem not in hand' : !o.level ? (r.skill === g.main ? 'not set, counts as ' + g.top : 'not set') : o.from === 'copy' ? K.esc('copied ' + K.when(o.at, ctx.now) + (o.quality ? ', quality ' + o.quality + '%' : '')) : 'typed'];
   }
-  // The skills. A field for the gem level stands open where a need or a step depends on it, and for the main skill until it is known. The others are in a closed part.
-  function gems(b, ctx) {
-    const g = b.gems, fresh = (isNew, name) => isNew && !g.special.includes(name), sup = (s) => '<span class="' + (s.later ? 'dim' : fresh(s.isNew, s.name) ? 'good' : '') + '">' + K.esc(s.name + (s.later ? ' (level ' + s.later + ')' : fresh(s.isNew, s.name) ? ' (new)' : '')) + '</span>', typed = (r) => !g.special.includes(r.skill), field = (r) => typed(r) && (r.type || (r.skill === g.main && !(r.own && r.own.level)));
-    const tag = (r) => [r.inside ? 'in ' + r.inside : '', r.set, r.locked ? 'from level ' + r.level : '', fresh(r.isNew, r.skill) ? 'new' : '', r.tag === 'opt' ? 'variant' : r.tag === 'swap' ? 'replaced' : ''].filter(Boolean).join(', ');
-    const main = g.main && g.rows.find((r) => r.skill === g.main && !(r.own && r.own.level)), rest = g.rows.filter((r) => !field(r) && typed(r)); // main: the main skill with no known level
-    return K.head('Skills', g.options.map((o) => K.toggle('variant', o.label, o.on, { key: o.key })).join('')) + g.notes.map((n) => K.line(n, 'dim')).join('') +
-      K.table([['Skill'], ['Supports'], ['Gem level'], ['Level from', 'dim']], g.rows.map((r) => ({ cells: [K.esc(r.skill) + (tag(r) ? ' <span class="dim">' + K.esc(tag(r)) + '</span>' : ''), r.supports.map(sup).join(', ') + (r.step ? '<div class="good">' + K.esc('Next: ' + r.step) + '</div>' : '')].concat(field(r) ? levelCells(g, r, ctx) : [r.own && r.own.level ? K.esc(r.own.level) : '', '']) }))) +
-      (rest.length ? K.fold('levels', 'Gem levels of the other skills (' + rest.length + ')', K.table([['Skill'], ['Gem level'], ['Level from', 'dim']], rest.map((r) => ({ cells: [K.esc(r.skill) + (r.inside ? ' <span class="dim">in ' + K.esc(r.inside) + '</span>' : '')].concat(levelCells(g, r, ctx)) }))), ctx.open) : '') +
-      K.line('The gem level sets the attributes a gem needs.' + (main ? ' ' + g.main + ' counts at level ' + g.top + ' until its level is known.' : ''), 'dim');
+  // The skills as the skills panel of the game shows them: a box for each skill, its gem in the large socket, then 5 sockets for support gems. The colour of
+  // a gem is the one of its attribute. A press on a gem marks it as placed.
+  const SOCKETS = 5, COLOUR = { str: 'Str', dex: 'Dex', int: 'Int' };
+  const sign = (name) => name.replace(/^[^:]+: */, '').replace(/ (I{1,3}|IV|V)$/, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  // One socket. st: have, cut, later or other (no uncut gem gives it). word: the line under the name.
+  function gemSpot(o) {
+    const title = o.name + (o.attr ? ', ' + COLOUR[o.attr] : '') + '. ' + (o.given ? 'An item or the ascendancy gives it' : o.st === 'have' ? 'Placed. Press to take it out' : o.word + '. Press when it is placed');
+    return '<li class="gem ' + o.st + (o.attr ? ' g-' + o.attr : '') + (o.big ? ' big' : '') + '">' + K.act(o.type, sign(o.name), o.values, { cls: 'disc', title, off: o.given, more: ' aria-label="' + K.esc(title) + '" aria-pressed="' + (o.st === 'have') + '"' }) +
+      (o.big ? '' : '<b>' + K.esc(o.name) + '</b>') + '<span>' + K.esc(o.given ? 'given' : o.st === 'have' ? 'placed' : o.word) + '</span></li>';
   }
-  const next = (b) => (b.gems.next ? K.head('Next stage', K.dim(b.gems.next.name + (b.gems.next.inLevels ? ', in ' + K.count(b.gems.next.inLevels, 'level') : ''))) + (b.gems.next.rows.length ? K.facts(b.gems.next.rows.map((r) => [r.text, r.note || ' '])) : K.line('Same gems.', 'dim')) : '');
+  const EMPTY = '<li class="gem shut" aria-hidden="true"><i class="disc"></i></li>';
+  // Where a skill stands on the page: now (something to place), done, or later (its level is not reached).
+  function placeOf(g, r) {
+    if (r.locked && !r.have && !g.special.includes(r.skill)) return 'later';
+    return (!r.have && !g.special.includes(r.skill)) || r.supports.some((s) => !s.have && !s.later) ? 'now' : 'done';
+  }
+  function skillBox(b, r) {
+    const g = b.gems, other = g.special.includes(r.skill), st = other || r.have ? 'have' : r.locked ? 'later' : 'cut', level = r.own && r.own.level;
+    const sups = r.supports.map((s) => ({ s, st: s.have ? 'have' : s.later ? 'later' : g.special.includes(s.name) ? 'other' : 'cut' })), todo = sups.filter((x) => x.st === 'cut' || x.st === 'other').length + (st === 'cut' ? 1 : 0);
+    const word = (x) => (x.st === 'later' ? 'from level ' + x.s.later : x.st === 'other' ? 'buy or find' : 'cut, level ' + (x.s.cut || 1) + '+');
+    const tag = [r.inside ? 'in ' + r.inside : '', r.set, other ? 'no gem: item or ascendancy' : '', r.tag === 'opt' ? 'variant' : r.tag === 'swap' ? 'replaced' : ''].filter(Boolean).join(', ');
+    const state = level ? 'Level ' + level : st === 'later' ? 'From level ' + r.level : st === 'cut' ? (r.from || 'Uncut gem') + ', level ' + (r.cut || 1) + ' or higher' : '';
+    return '<section class="skill' + (todo ? '' : ' full') + '"><header><h3>' + K.esc(r.skill) + '</h3>' + (tag ? K.dim(tag) : '') + '<span class="grow"></span>' + (state ? '<span class="dim">' + K.esc(state) + '</span>' : '') + '<span class="' + (todo ? 'warn' : 'good') + '">' + (todo ? todo + ' to place' : st === 'later' ? '' : 'Complete') + '</span></header>' +
+      '<ul class="sockets">' + gemSpot({ big: true, name: r.skill, attr: r.attr, st, word: other ? 'given' : st === 'later' ? 'later' : 'cut', given: other, type: 'gemOwned', values: { name: r.skill } }) + sups.map((x) => gemSpot({ name: x.s.name, attr: x.s.attr, st: x.st, word: word(x), type: 'gemSocket', values: { skill: r.skill, name: x.s.name } })).join('') +
+      EMPTY.repeat(r.inside && !sups.length ? 0 : Math.max(0, SOCKETS - sups.length)) + '</ul>' + (r.step ? K.line('Next: ' + r.step, 'good') : '') + '</section>';
+  }
+  function gems(b, ctx) {
+    const g = b.gems, typed = g.rows.filter((r) => !g.special.includes(r.skill)), main = g.main && g.rows.find((r) => r.skill === g.main && !(r.own && r.own.level)); // main: the main skill with no known level
+    const cap = Object.entries(g.capacity || {}).filter(([, c]) => c.need), few = cap.filter(([, c]) => c.have != null && c.have < c.need);
+    const boxes = (rows) => '<div class="skills">' + rows.map((r) => skillBox(b, r)).join('') + '</div>', [now, done, wait] = ['now', 'done', 'later'].map((k) => g.rows.filter((r) => placeOf(g, r) === k));
+    return K.head('Skills', K.dim(g.have + ' of ' + g.need + ' gems in hand') + g.options.map((o) => K.toggle('variant', o.label, o.on, { key: o.key })).join('')) +
+      (g.missing.length ? scan(b, '', 'Open the skills panel in the game, then press') : '') +
+      (cap.length ? '<p>' + K.dim('Support gem capacity needed:') + ' ' + cap.map(([k, c]) => '<span class="cap g-' + k + (few.some(([x]) => x === k) ? ' warn' : '') + '">' + COLOUR[k] + ' ' + c.need + (c.have == null ? '' : ' of ' + c.have) + '</span>').join(' ') + (few.length ? ' ' + K.dim('5 points of an attribute give 1.') : '') + '</p>' : '') +
+      '<ul class="key"><li class="g-have">Placed</li><li class="g-cut">Still to place</li><li>' + K.dim('Press a socket to mark it.') + '</li></ul>' +
+      (now.length ? '<h3>To do now (' + now.length + ')</h3>' + boxes(now) : '') + (done.length ? '<h3>Done (' + done.length + ')</h3>' + boxes(done) : '') +
+      (wait.length ? K.fold('laterSkills', 'From a later level (' + wait.length + '): ' + wait.map((r) => r.skill + (r.level ? ' at ' + r.level : '')).join(', '), boxes(wait), ctx.open) : '') + g.notes.map((n) => K.line(n, 'dim')).join('') +
+      K.fold('levels', 'Gem levels (' + typed.length + ')', K.table([['Skill'], ['Gem level'], ['Level from', 'dim']], typed.map((r) => ({ cells: [K.esc(r.skill) + (r.inside ? ' <span class="dim">in ' + K.esc(r.inside) + '</span>' : '')].concat(levelCells(g, r, ctx)) }))) + K.line('The gem level sets the attributes a gem needs.' + (main ? ' ' + g.main + ' counts at level ' + g.top + ' until its level is known.' : ''), 'dim'), ctx.open);
+  }
+  const next = (b, ctx) => (b.gems.next ? K.fold('nextGems', 'Next stage: ' + b.gems.next.name + (b.gems.next.inLevels ? ', in ' + K.count(b.gems.next.inLevels, 'level') : ''), b.gems.next.rows.length ? K.facts(b.gems.next.rows.map((r) => [r.text, r.note || ' '])) : K.line('Same gems.', 'dim'), ctx.open) : '');
   const vendor = (b) => (b.gems.vendor.length ? K.head('Vendor search') + b.gems.vendor.map((v) => '<div class="row"><span>' + K.esc(v.label) + '</span><code>' + K.esc(v.text) + '</code>' + K.act('copy', 'Copy', { text: v.text, label: v.label }) + '</div>').join('') : '');
+
+  // ---------- how to play ----------
+  // The skill bar with the keys of the game: the places of the mouse and the single keys, the places with Ctrl only with a skill in them.
+  function keysPart(b, ctx) {
+    const p = b.play, bar = p.bar.filter((x) => x.skill || !/\+/.test(x.key)), choices = [[0, 'No key']].concat(p.slots.map((s) => [s.slot, s.key]));
+    return K.head('Skill keys', K.dim(p.from === 'game' ? 'Keys read from the settings of the game' : 'Usual keys. The settings file of the game was not found')) +
+      '<ol class="bar">' + bar.map((x) => '<li class="' + (x.skill ? 'gem have' + (x.attr ? ' g-' + x.attr : '') + (x.later ? ' later' : '') : 'gem shut') + '"><kbd>' + K.esc(x.key) + '</kbd><i class="disc">' + (x.skill ? K.esc(sign(x.skill)) : '') + '</i><b>' + K.esc(x.skill || 'free') + '</b>' + (x.later ? '<span>from level ' + x.later + '</span>' : '') + '</li>').join('') + '</ol>' +
+      K.line('This is a plan. Put each skill on its key in the skill bar of the game.', 'dim') +
+      K.fold('changeKeys', 'Change keys', K.table([['Skill'], ['Key']], p.skills.map((s) => ({ cells: [K.esc(s.skill), K.choice('set', 'skillKey', 'slot', s.slot, choices, { label: 'Key of ' + s.skill, values: { skill: s.skill } })] }))) + (p.changed ? K.row(K.act('skillKeysReset', 'Plan of the program', {})) : ''), ctx.open);
+  }
+  function usePart(b, ctx) {
+    const p = b.play, line = (r) => '<li>' + (r.keys.length ? r.keys.map((k) => '<kbd>' + K.esc(k) + '</kbd>').join(' ') : '<span class="dim">no key</span>') + '<span class="grow"><b>' + K.esc(r.skill) + '</b>' + (r.set ? ' ' + K.dim(r.set) : '') + (r.later ? ' ' + K.dim('from level ' + r.later) : '') + '<br>' + K.esc(r.text) + '</span></li>';
+    return K.head('How to use the skills') + p.groups.map((g) => '<h3>' + K.esc(g.title + (g.id === 'once' && p.panel ? ' (skills panel, key ' + p.panel + ')' : '')) + '</h3><ul class="lines use">' + g.rows.map(line).join('') + '</ul>').join('') +
+      (p.commands.length ? K.fold('commands', 'Commands of minions (' + p.commands.length + ')', K.facts(p.commands.map((c) => [c.skill, c.text])) + K.line('A minion does this on a key press when it has a key under Change keys.', 'dim'), ctx.open) : '');
+  }
 
   // ---------- passive tree ----------
   let map = null; // { canvas, view, key }: the drawing. It stays while the other parts are written again
@@ -456,7 +499,8 @@ window.Pages.build = (() => {
     if (s === 'gear' && ctx.ui.go) Object.assign(ctx.ui, { slot: ctx.ui.go, go: '' }); // the button of a step opens the row of its place
     if (s === 'gear') return Object.assign(top, { bdCopied: copied(b, ctx), bdSum: figures(b, ctx), bdGear: gear(b, ctx), bdJewels: jewels(b, ctx), bdSquire: squire(b), bdTyped: typed(b) });
     if (s === 'flasks') return Object.assign(top, { bdCopied: copied(b, ctx), bdFlasks: flasks(b, ctx), bdGuideFlasks: guideFlasks(b), bdCharms: charms(b, ctx), bdSlots: slots(b, ctx) });
-    if (s === 'gems') return Object.assign(top, { bdPick: pick(b), bdMissing: missing(b, ctx), bdGems: gems(b, ctx), bdNext: next(b), bdVendor: vendor(b) });
+    if (s === 'play') return Object.assign(top, { bdKeys: keysPart(b, ctx), bdUse: usePart(b, ctx), bdPlayNote: b.note || b.tips.length ? K.head('Guide note') + K.line(b.note, 'note') + K.list(b.tips) : '' });
+    if (s === 'gems') return Object.assign(top, { bdPick: pick(b), bdMissing: missing(b, ctx), bdGems: gems(b, ctx), bdNext: next(b, ctx), bdVendor: vendor(b) });
     if (s === 'tree') return Object.assign(top, { bdNode: node(b, ctx), bdTree: tree(b, ctx), bdAsc: asc(b) });
     return Object.assign(top, { bdSteps: steps(b, ctx), bdTotals: totals(b, ctx), bdChecks: checklist(b, ctx), bdNote: note(b, ctx), bdSession: session(b, ctx) });
   }

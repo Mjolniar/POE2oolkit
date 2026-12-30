@@ -27,7 +27,8 @@ function startFailed(e) {
   if (started) return;
   started = true; // one message
   const { app: self, dialog } = require('electron');
-  try { dialog.showErrorBox('Exile Toolkit did not start', String((e && e.message) || e).split('\n')[0] + '\n\nThe program ended. Install it again when this message comes back.\nLog: ' + require('path').join(captureDir(), 'exit.log')); } catch (_) { /* the log has it */ }
+  const title = 'Exile Toolkit did not start', text = String((e && e.message) || e).split('\n')[0] + '\n\nThe program ended. Install it again when this message comes back.\nLog: ' + require('path').join(captureDir(), 'exit.log');
+  try { if (self.isReady()) dialog.showMessageBoxSync({ type: 'none', title, message: title, detail: text }); else dialog.showErrorBox(title, text); } catch (_) { /* the log has it */ } // a box of the type none has no sound
   self.exit(1);
 }
 process.on('uncaughtException', (e) => { if (started) exitLog('uncaughtException ' + ((e && e.stack) || e)); else startFailed(e); });
@@ -62,6 +63,7 @@ const scanFit = require('./src/scanFit');
 const { makeSession } = require('./src/main/session');
 const { makeResists } = require('./src/main/resists');
 const { makeScreenScan } = require('./src/main/screenScan');
+const { makeOnePlays } = require('./src/main/onePlays');
 const { makeFilterFiles } = require('./src/main/filterFiles');
 const { makeBuildStore, pageId, linksOf } = require('./src/main/buildStore');
 const { makeSetupWindow } = require('./src/main/setupWindow');
@@ -95,6 +97,7 @@ Menu.setApplicationMenu(null); // the standard menu has keys of its own: Ctrl+R 
 // Recorded 2026-12-28: that child was gone at two dead clicks on the price window and present at three clicks that worked. This turns the
 // calculation of covered windows off for all windows of the program. It has to be set before the program is ready.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('mute-audio'); // the program makes no sound, and no page it opens does
 const firstStart = app.requestSingleInstanceLock();
 if (!firstStart) app.exit(0); // the program runs: that one comes to the front ('second-instance'), this start ends here
 
@@ -277,6 +280,7 @@ function rebuildQuests() {
 // before its level lines, so the state of the login comes back when the program knows that it plays (undoLogin).
 const plays = { login: false, own: false, once: '', other: '', party: new Set(), held: [], took: false, start: null, since: [] };
 function newLogin() {
+  onePlays.login();
   const copy = (list) => (list || []).map((s) => new Set(s));
   const start = progressRead ? { taken: copy(tracker.taken), asc: copy(tracker.asc), ascIds: copy(tracker.ascIds), quests: [...questAuto], players: state.players.map((p) => ({ sheet: p.sheet, attr: p.treeNodeAttr, attrAt: p.treeNodeAt, since: (p.before || {}).since })) } : null;
   Object.assign(plays, { login: true, own: false, once: '', other: '', party: new Set(), held: [], took: false, start, since: [] });
@@ -370,6 +374,30 @@ function questZone(name) {
   return true;
 }
 function areaLeft(area) { if (area && questAreas.has(area) && trackingLive) whenOurs(() => questAuto.add(area), true); }
+// ---------- two characters of one person (src/main/onePlays.js) ----------
+const onePlays = makeOnePlays({ state: () => state, builds: () => BUILDS, tracker, gems: (i) => screenScan.gemsOf(i), moved: (i, was) => characterMoved(i, was) });
+// Another character is in the game: the quests that are done belong to one character, and its page is shown. Its passives are read from the log.
+function characterMoved(i, was) {
+  const from = state.players[was], to = state.players[i], own = to.quests || {};
+  from.quests = { manual: Object.assign({}, state.questManual), auto: progressRead ? [...questAuto] : [...(state.questAutoSaved || [])] };
+  delete to.quests;
+  state.questManual = Object.assign({}, own.manual);
+  state.questAutoSaved = [...(own.auto || [])];
+  questAuto.clear();
+  for (const area of state.questAutoSaved) questAuto.add(area);
+  lastField = null;
+  lastTown = null;
+  appPlayer = i;
+  noUndo();
+  exitLog('player ' + (i + 1) + ' is in the game');
+  if (!logRead) return;
+  readBothFromLog();
+  saveState();
+  pushAll();
+  pushTrees();
+}
+function readBothFromLog() { BUILDS.forEach((_, i) => refill.add(i)); refillNow(); }
+
 // ---------- session figures (src/main/session.js) ----------
 const session = makeSession({ builds: () => BUILDS, players: () => state.players, quests: () => QUESTS, questRows: () => questView(), zone: () => zone, logName: (p) => logName(p), lastLine: () => watcher.lastTs });
 const { stats, recap, resetStats, statsView, recapView, recapWorth, zoneView } = session;
@@ -1949,7 +1977,7 @@ async function clearView(d) {
 // ---------- screen scan (src/main/screenScan.js) ----------
 const screenScan = makeScreenScan({
   tracker, execFile, desktopCapturer, exitLog, logDir: path.join(__dirname, 'logs'), ocrScript: path.join(__dirname, 'scripts', 'ocr.ps1'),
-  state: () => state, builds: () => BUILDS, visibleCount: () => visibleCount(), needsFor: (i) => needsFor(i), questView: () => questView(), otherPlays: () => plays.other,
+  state: () => state, builds: () => BUILDS, visibleCount: () => visibleCount(), playing: () => onePlays.now(), playsIn: (text) => onePlays.scanned(text), needsFor: (i) => needsFor(i), questView: () => questView(), otherPlays: () => plays.other,
   scanSheet: (i, sheet, hud) => scanSheet(i, sheet, hud), markGem: (i, name) => markGem(i, name), runePrices: () => runePrices(), uniques: () => loadUniques(), offerPictures: path.join(__dirname, 'data', 'offer-pictures.json'),
   send, cap: () => cap(), notePlay, gameDisplay, clearView, showRuneResult: (rune) => showRuneResult(rune), closeRune: () => { if (!runeWin || runeWin.isDestroyed()) return false; runeWin.destroy(); return true; },
   pushTrees: () => pushTrees(), saveState: () => saveState(), pushAll: () => pushAll(), startCapture: () => startGearCaptureIfNeeded()
@@ -1986,7 +2014,7 @@ function onGemCopied(item) {
 
 // ---------- resistances (src/main/resists.js) ----------
 const { resView, resFix } = makeResists({
-  player: (i) => state.players[i], build: (i) => BUILDS[i], act: () => stats.curAct, quests: () => questAll(), needs: (i) => needsFor(i),
+  player: (i) => state.players[i], build: (i) => BUILDS[i], act: () => stats.curAct, quests: (i) => questAll(i), needs: (i) => needsFor(i),
   charOf: (i) => charOf(i), liveStage: (i) => liveStage(i), ringPlaces: (i) => ringPlaces(i)
 });
 // One screen scan for the character (src/scanFit.js). sheet: the character panel or null, hud: Life, Mana and Spirit over the globes.
@@ -1997,7 +2025,7 @@ function scanSheet(i, sheet, hud) {
   syncJewels(i);
   const tree = treeFor(i), est = needsFor(i, true), places = character.slotStates(charOf(i), b, liveStage(i));
   const r = scanFit.readScan({
-    sheet, hud, equipped: p.equipped, tree, quest: ledger.questTotals(questAll(), p.level >= 70), level: p.level, at: Date.now(), estimate: { res: est.res }, prev: p.sheet || null, marks: p.treeNodeAttr || {},
+    sheet, hud, equipped: p.equipped, tree, quest: ledger.questTotals(questAll(i), p.level >= 70), level: p.level, at: Date.now(), estimate: { res: est.res }, prev: p.sheet || null, marks: p.treeNodeAttr || {},
     missing: places.filter((x) => !x.name).map((x) => x.slot), unsure: places.filter((x) => x.name && x.state !== 'read').map((x) => x.slot)
   });
   if (r.sheet) p.sheet = r.sheet;
@@ -2010,13 +2038,19 @@ const placesIn = (i, kind) => character.filledOf(charOf(i), kind).map((k) => +(/
 const ringPlaces = (i) => placesIn(i, 'ring');
 const MANY = ['ring', 'jewel'];
 // Every quest with a reward, for the totals. questView: the rows of the guide, for the pages.
-function questAll() {
+// i: the player. The one that is not in the game has a list of its own (characterMoved). Without i: the one in the game.
+function questsOf(i) {
+  const n = onePlays.now(), held = i == null || n < 0 || i === n || !state.players[i] ? null : state.players[i].quests || (state.players[i].quests = { manual: {}, auto: [] });
+  return held ? { manual: held.manual, auto: new Set(held.auto) } : { manual: state.questManual || (state.questManual = {}), auto: questAuto };
+}
+function questAll(i) {
+  const own = questsOf(i);
   return QUESTS.map((q) => {
-    const manual = q.key in (state.questManual || {});
-    return { act: q.act, area: q.area, name: q.name, reward: q.reward, key: q.key, done: manual ? !!state.questManual[q.key] : questAuto.has(q.area.toLowerCase()), manual };
+    const manual = q.key in own.manual;
+    return { act: q.act, area: q.area, name: q.name, reward: q.reward, key: q.key, done: manual ? !!own.manual[q.key] : own.auto.has(q.area.toLowerCase()), manual };
   });
 }
-function questView() { return questAll().filter((_, k) => QUESTS[k].listed); } // allocations count only after one of our characters shows up in the log
+function questView(i) { return questAll(i).filter((_, k) => QUESTS[k].listed); } // allocations count only after one of our characters shows up in the log
 
 // The main window has one page for every player.
 function wc() {
@@ -2036,16 +2070,16 @@ function playerView(i) {
   for (const [slot, worn] of Object.entries(p.equipped || {})) eq[slot] = gearPlan.listOf(worn).map((it) => it.name);
   return {
     charName: logName(p), nameSeen: !!(p.nameSeen || p.follow), level: p.level, view: p.view == null ? null : p.view, ticks: p.ticks, equipped: eq,
-    taken: [...taken], ascTaken: [...(tracker.asc[i] || [])], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemLevels: p.gemLevels || {}, gemCopies: p.gemCopies || {},
+    taken: [...taken], ascTaken: [...(tracker.asc[i] || [])], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemsIn: p.gemsIn || {}, skillKeys: p.skillKeys || {}, gemLevels: p.gemLevels || {}, gemCopies: p.gemCopies || {},
     pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), worn: wornView(i), sheet: p.sheet || null, attrNeed: p.attrNeed || {}, resExtra: p.resExtra || {},
     treePoints: p.treePoints ? buildSteps.openPoints(p.treePoints, taken.size, p.level) : null, resFix: resFix(i, true),
     ...(BUILDS[i] && setsOpen(i) && guideParts.mainSetOf(liveStage(i)) ? { setMove: guideParts.setsText(liveStage(i)) } : null) // the main weapons go to the other set
   };
 }
-// The settings of the look, for every page: colour, text size, sound, league.
+// The settings of the look, for every page: colour, text size, league.
 function uiState() {
   const ui = state.ui || {}, size = Number(ui.scale) || 1;
-  return { theme: THEMES.includes(ui.theme) ? ui.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, size)), sound: ui.sound !== false, league: ui.league || 'Conquerors of Wraeclast', tourDone: !!ui.tourDone, tv: false };
+  return { theme: THEMES.includes(ui.theme) ? ui.theme : 'gold', scale: Math.min(1.5, Math.max(0.8, size)), league: ui.league || 'Conquerors of Wraeclast', tourDone: !!ui.tourDone, tv: false };
 }
 // ---------- build check: worn gear against this stage's targets ----------
 // What the character has and needs: resistances and attributes. A character panel scan of this level is exact.
@@ -2112,7 +2146,7 @@ function flaskCtx(i) {
   let res = null;
   try { res = needsFor(i).res; } catch (e) { exitLog('gear needs failed ' + ((e && e.message) || e)); }
   return {
-    character: c, build: b, level: p.level, quests: questAll(), res, league: uiState().league, live: engine.phaseFor(b, p.level), view: p.view,
+    character: c, build: b, level: p.level, quests: questAll(i), res, league: uiState().league, live: engine.phaseFor(b, p.level), view: p.view,
     tree: taken.length ? flaskPlan.treeLinesOf(TREE_DATA, taken, { className: b.className, ascIds, ascNames, allocates: flaskPlan.allocatesOf(c) }) : null
   };
 }
@@ -2308,10 +2342,12 @@ const whoShown = () => Math.max(0, Math.min(BUILDS.length - 1, appPlayer));
 let openCheckId = 0; // the open row of the check list
 const checkFilter = { find: '', day: '', cls: '', todo: '', all: false }; // the search of the check list
 const KEYS_SET = ['visible', 'craft', 'trees', 'scan', 'lastSearch']; // keys the Settings page can change
+const gameKeys = require('./src/gameKeys').makeReader({ file: () => path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'poe2_production_Config.ini'), now: Date.now });
 const appSections = appState.sections({
+  gameKeys,
   title: APP_TITLE, themes: THEMES, treeData: TREE_DATA, checks,
   who: whoShown, page: () => appPages.page(), own: (name) => appPages.own(name), ownOpen: (name) => appPages.open(name), closing: () => closeNote,
-  builds: () => BUILDS, players: () => visibleCount(), player: playerView, gear: gearView, slotSearch, needs: needsFor, flaskPlan: flasksView, res: resView, quests: questView, questsAll: questAll, zone: zoneView,
+  builds: () => BUILDS, players: () => visibleCount(), beside: () => !!state.setup.beside, plays: () => Math.max(0, onePlays.now()), player: playerView, gear: gearView, slotSearch, needs: needsFor, flaskPlan: flasksView, res: resView, quests: questView, questsAll: questAll, zone: zoneView,
   route: passiveRoute, phase: (b, level) => engine.phaseFor(b, level), recap: recapView, lastRecap: () => state.lastRecap || null,
   lastItem: () => (lastEval ? Object.assign({ raw: lastItem ? lastItem.raw : '' }, lastEval) : null), gemPick: (i) => (gemPick && gemPick.who.includes(i) ? gemPick : null),
   features: EDITION, rates: priceRates, craft: craftBriefView, openCheck: () => checks.idOf(openCheckId), checkFilter: () => checkFilter, ownListings, known: knownView, craftRead: () => (craftCtl ? craftCtl.readings() : null), uniques: loadUniques, rune: () => lastRune, tables: tablesView, index: () => listingIndex.view(), // listing index 13
@@ -2561,26 +2597,28 @@ const gearPageShown = () => appPages.page() === 'build' && /^build:(?:gear|flask
 // second copy saves it in (src/wornCapture.js wornPlace). pageAsked: the ask of the copy before.
 let pageAsked = null;
 function gearPagePlace(item) {
-  return !capture && item && !item.gem && visibleCount() === 1 && !plays.other && gearPageShown() ? wornLib.wornPlace(charOf(0), item, Object.assign(copyCtx(0, item), { asked: pageAsked })) : { place: null, ask: null };
+  const n = onePlays.now();
+  return !capture && item && !item.gem && n >= 0 && n === whoShown() && !plays.other && gearPageShown() ? wornLib.wornPlace(charOf(n), item, Object.assign(copyCtx(n, item), { asked: pageAsked })) : { place: null, ask: null };
 }
 // The small card on the game screen for a saved or refused copy.
 const SAVED_MS = 2000, REFUSED_MS = 4000;
 const gearCard = (name, line, ms, asks) => showNoItem(name, line, ms, true, asks);
 // An ordinary copy. Returns what the item card shows: { rule, kind, ask, changes: [{ slot, label, text, sure }] } or null.
 function wornItem(item) {
-  if (visibleCount() !== 1) return null;
-  if (plays.other) return { rule: null, kind: character.slotKind(item, BUILDS[0], liveStage(0)), ask: false, changes: [] };
+  const n = onePlays.now();
+  if (n < 0) return null;
+  if (plays.other) return { rule: null, kind: character.slotKind(item, BUILDS[n], liveStage(n)), ask: false, changes: [] };
   // A copy of a weapon that is saved in a place that is none for it at this stage.
-  const old = charOf(0), fitted = item.note ? old : character.fitHands(old, BUILDS[0], liveStage(0), item);
-  if (fitted !== old) { setChar(0, fitted); saveState(); pushAll(); send(0, 'toast', { text: handName(0, character.HANDS.find((k) => fitted.slots[k] && !old.slots[k])) + ': ' + item.name + '.' }); }
+  const old = charOf(n), fitted = item.note ? old : character.fitHands(old, BUILDS[n], liveStage(n), item);
+  if (fitted !== old) { setChar(n, fitted); saveState(); pushAll(); send(n, 'toast', { text: handName(n, character.HANDS.find((k) => fitted.slots[k] && !old.slots[k])) + ': ' + item.name + '.' }); }
   const { place, ask, choose } = gearPagePlace(item);
   pageAsked = ask ? { text: item.raw, place: ask, at: Date.now() } : null;
-  const r = wornLib.onItem(wornTracks[0] || wornLib.newTrack(), charOf(0), item, Object.assign(copyCtx(0, item), { live: true, place }));
-  wornTracks[0] = r.track;
-  if (r.rule) { setChar(0, r.character); recap.upgrades += r.changes.length; saveState(); pushAll(); }
-  if (r.changes.length) send(0, 'toast', { text: (r.rule === 'note' ? 'Seen with a sale note, taken off again. ' : 'Saved as worn. ') + r.changes.map((x) => x.text + (x.sure ? '' : ' (likely)')).join('. ') });
-  if (place) { const x = r.changes.find((c) => c.slot === place); gearCard(handName(0, place) + ' saved', item.name + (x && x.from ? ' in place of ' + x.from + '.' : x ? '.' : '. The same item as before.'), SAVED_MS); }
-  else if (ask) gearCard(item.name, 'This zone has loot on the ground. Not saved. Copy it again to save it as ' + handName(0, ask) + '.', REFUSED_MS);
+  const r = wornLib.onItem(wornTracks[n] || wornLib.newTrack(), charOf(n), item, Object.assign(copyCtx(n, item), { live: true, place }));
+  wornTracks[n] = r.track;
+  if (r.rule) { setChar(n, r.character); recap.upgrades += r.changes.length; saveState(); pushAll(); }
+  if (r.changes.length) send(n, 'toast', { text: (r.rule === 'note' ? 'Seen with a sale note, taken off again. ' : 'Saved as worn. ') + r.changes.map((x) => x.text + (x.sure ? '' : ' (likely)')).join('. ') });
+  if (place) { const x = r.changes.find((c) => c.slot === place); gearCard(handName(n, place) + ' saved', item.name + (x && x.from ? ' in place of ' + x.from + '.' : x ? '.' : '. The same item as before.'), SAVED_MS); }
+  else if (ask) gearCard(item.name, 'This zone has loot on the ground. Not saved. Copy it again to save it as ' + handName(n, ask) + '.', REFUSED_MS);
   else if (choose) gearCard(item.name, 'It fits both weapon sets. Not saved. Press the button of its set in the app.', REFUSED_MS);
   return { rule: r.rule, kind: r.kind, ask: r.ask, changes: r.changes.map((x) => ({ slot: x.slot, label: x.label, text: x.text, sure: x.sure })) };
 }
@@ -2632,7 +2670,8 @@ function gearStale(i) { return character.slotStates(charOf(i), BUILDS[i], liveSt
 function startGearCaptureIfNeeded() {
   if (capture || plays.other) return;
   captureQueue = [];
-  for (let i = 0; i < visibleCount(); i++) if (gearStale(i)) captureQueue.push(i);
+  const n = onePlays.now();
+  for (let i = 0; i < visibleCount(); i++) if ((n < 0 || i === n) && gearStale(i)) captureQueue.push(i);
   nextCapture();
 }
 function nextCapture() { const k = captureQueue.shift(); if (k != null && BUILDS[k] && !capture) captureStart(k, true, '', 'after a scan'); }
@@ -2813,7 +2852,7 @@ function newCharacter(i, ev, was, before) {
   for (const set of [tracker.taken, tracker.asc, tracker.ascIds]) if (set && set[i]) set[i].clear();
   p.savedPassives = []; p.savedAsc = []; p.savedAscIds = [];
   delete p.ownStage; if (BUILDS[i]) withStage(i, BUILDS[i]);
-  if (setupCountNow() === 1) { questAuto.clear(); state.questAutoSaved = []; }
+  if (onePlays.now() === i) { questAuto.clear(); state.questAutoSaved = []; }
   exitLog('level ' + ev.level + ' after ' + known + ': a new character, the passives start empty');
 }
 // One player: the passives and ascendancy points come from the game log, by the name of the character. The lines of the log name no
@@ -2875,14 +2914,17 @@ function fillAscIds(i) {
   } catch (e) { exitLog('ascendancy points not read ' + ((e && e.stack) || e)); }
 }
 // What happens at each event of the log (src/main/logEvents.js).
+const notNew = (ev) => !!ev.backfill && (!ev.fresh || wholeLog); // the line says nothing about the character that plays now
 const { bindAndLevel, listen } = makeLogEvents({
   tracker, watcher, session, plays, refill, lastLevels, levelLines, state: () => state, builds: () => BUILDS, bringBack, canBind, canFollow, logName, readBefore, levelOf, newCharacter, stageMoved, refillNow,
   saveState: () => saveState(), pushAll: () => pushAll(), pushTrees: () => pushTrees(), mapsLevel: (was, level) => mapsLevel(was, level), send, questZone, whenOurs, passiveSeen, newLogin, partyLine,
-  setZone: (name) => { zone = name; }, nodeSeen: () => { nodesSeen++; }, tracking: () => trackingLive, ours: () => { trackingLive = true; }, playerCount: () => setupCountNow(), setStatus: (s) => { logStatus = s; if (!s.ok) exitLog('game log not read: ' + [s.error || 'no file', s.path].filter(Boolean).join(', ')); },
+  playsNow: (i, ev) => onePlays.level(i, notNew(ev)), areaSeen: (ev) => onePlays.area(ev.level, ev.id, notNew(ev)), refillAll: () => { if (onePlays.now() < 0) return; readBothFromLog(); },
+  setZone: (name) => { zone = name; }, nodeSeen: () => { nodesSeen++; }, tracking: () => trackingLive, ours: () => { trackingLive = true; }, setStatus: (s) => { logStatus = s; if (!s.ok) exitLog('game log not read: ' + [s.error || 'no file', s.path].filter(Boolean).join(', ')); },
   firstReadDone: () => {
     logRead = true;
     wholeLog = false;
-    if (setupCountNow() === 1) { refill.add(0); refillNow(); }
+    onePlays.read();
+    if (onePlays.now() >= 0) readBothFromLog();
     BUILDS.forEach((_, i) => fillAscIds(i));
   }
 });
@@ -2902,6 +2944,7 @@ function startLog() {
   if (state.players.slice(0, BUILDS.length).some((p) => p.charName)) trackingLive = true;
   // The saved progress first, then the new lines of the log.
   tracker.setBuilds(BUILDS);
+  onePlays.start();
   tracker.reset();
   BUILDS.forEach((_, i) => {
     const p = state.players[i];
@@ -2926,11 +2969,11 @@ function startLog() {
 const actions = makeActions({
   get state() { return state; }, get gemPick() { return gemPick; }, set gemPick(v) { gemPick = v; },
   BUILDS, THEMES, PAGES: PAGE_LIST, recap, checks, views: appPages, log: exitLog,
-  saveState, pushAll, send, updateTray, readKeys, questView, setCharName, lastItem: () => lastItem, lastEval: () => lastEval, lastUrl: () => priceLastUrl,
+  saveState, pushAll, send, updateTray, readKeys, questView, questsOf, setCharName, lastItem: () => lastItem, lastEval: () => lastEval, lastUrl: () => priceLastUrl,
   openSlotSearch, openStepSearch, pushTrees, captureStart, captureStop, captureSlot, captureSet, setPlace: (at) => { appPlace = at; }, charOf, setChar, liveStage, stageMoved, guideSetting, setOwnStage, openFlaskSearch, markGem: (i, name) => markGem(i, name, gemPick && gemPick.name === name ? gemPick.copy : null), scanGems: (from) => scanGems(from), readClipboard: () => readClipboardOnce(true),
   // The copied item against the worn gear of now, for both players.
   judgeAgain: () => { lastEval = Object.assign({}, lastEval, { results: BUILDS.map((b, i) => judgeItem(lastItem, i)) }); BUILDS.forEach((_, i) => send(i, 'item')); },
-  setPlayer: (i) => { appPlayer = i; pushAll(); }, openTree, reloadPage, toggleCraft, toggleTrees, closeWindow: () => closeToTray(), closeStay: () => endNote(), quit: () => app.quit(),
+  setPlayer: (i) => { appPlayer = i; onePlays.shown(i); pushAll(); }, setBeside, playsNow: (i) => { onePlays.level(i); pushAll(); }, openTree, reloadPage, toggleCraft, toggleTrees, closeWindow: () => closeToTray(), closeStay: () => endNote(), quit: () => app.quit(),
   priceOn, setPriceOn, copyKeyOn, setCopyKey, stashOn, setStashOn, sellOn, setSellOn, showCheck: (id, on) => { openCheckId = !on && checks.idOf(openCheckId) === id ? 0 : id; appPush.dirty('prices'); }, tickOf: (i, key) => appSections.tickOf(i, key),
   findChecks: (o) => { Object.assign(checkFilter, o); appPush.dirty('prices'); }, ownListings, waitKey,
   findIndex: (t) => { listingIndex.find(t); appPush.dirty('prices'); }, // listing index 14
@@ -3307,6 +3350,7 @@ function carryNames(p, renamed) {
       const { [old]: v, ...rest } = p[k];
       p[k] = Object.hasOwn(rest, now) ? rest : Object.assign(rest, { [now]: v });
     }
+    if (p.gemsIn) p.gemsIn = Object.fromEntries(Object.entries(p.gemsIn).map(([k, v]) => [k.split('|').map((n) => (n === old ? now : n)).join('|'), v]));
     if (Array.isArray(p.pins)) p.pins = p.pins.map((x) => (x && x.k !== 'node' && x.id === old ? Object.assign({}, x, { id: now, name: x.name === old ? now : x.name }) : x));
   }
 }
@@ -3418,7 +3462,7 @@ async function refreshGuides(force, byUser) {
 // The stored builds and the progress on each one (src/main/buildStore.js).
 const isStored = (url) => !!(PAGES[url] && PAGES[url].page);
 const buildStore = makeBuildStore({
-  tracker, questAuto, ready, noUndo, state: () => state, builds: () => BUILDS, setChar: (i, c) => setChar(i, c), charOf: (i) => charOf(i), newWorn: (i) => { wornTracks[i] = wornLib.newTrack(); },
+  tracker, questAuto, holdsQuests: (i) => i === Math.max(0, onePlays.now()), ready, noUndo, state: () => state, builds: () => BUILDS, setChar: (i, c) => setChar(i, c), charOf: (i) => charOf(i), newWorn: (i) => { wornTracks[i] = wornLib.newTrack(); },
   dropPick: () => { gemPick = null; }, progressRead: () => progressRead, logRead: () => logRead, fillAscIds: (i) => fillAscIds(i), changeBuild: (i, urls, preset) => changeBuild(i, urls, preset)
 });
 const { snapFor, saveSnap, loadSnap, typedLevels, rememberLinks, buildLinks, pickBuild } = buildStore;
@@ -3478,7 +3522,7 @@ async function changeBuild(i, urls, preset) {
   if (old) readBehind();
 }
 
-// One player or two on one screen.
+// One player or two.
 // The second player keeps the links and the progress in the settings file while one player is set.
 // BUILDS has as many entries as players are set.
 function visibleCount() { return Math.max(1, BUILDS.length); }
@@ -3487,10 +3531,21 @@ function setPlayerCount(n) {
   n = n === 1 ? 1 : 2;
   if (n === setupCountNow()) return;
   if (n === 2 && !hasBuild(state.setup.players[1])) { openSetup(2); updateTray(); return; } // P2 needs a build link first. The 2 is stored when Build setup is saved.
+  if (n === 1) onePlays.level(0); // the quests of player 1 come back
   state.setup.count = n;
   saveState();
   relayout();
   if (buildMissing()) refreshGuides(false).catch(() => {}); // the page of P2's link is not stored
+}
+
+// on: two people on one screen, each with a half of it. Off: two characters of one person (src/main/onePlays.js).
+function setBeside(on) {
+  if (!!state.setup.beside === !!on) return;
+  if (on) onePlays.level(0);
+  state.setup.beside = !!on;
+  tracker.only = onePlays.now();
+  saveState();
+  pushAll();
 }
 
 // ---------- tree maps window ----------
@@ -3510,7 +3565,7 @@ const ROUTE_AGAIN = 2000, ROUTE_TRIES = 5; // after a failed read of the log
 function passiveRoute(i, G) {
   const p = state.players[i], N = (G && G.needs) || {};
   if (i !== 0 || !BUILDS[0] || !p || !(logStatus.ok ? logRead : progressRead) || !(tracker.taken[0].size || noTree(BUILDS[0]))) return null; // with no game log the saved progress counts
-  const key = JSON.stringify([logStatus.path, BUILDS[0].title, logName(p), p.level, [...tracker.taken[0]], tracker.ascIds[0].size, questView().filter((q) => q.done).length, (N.attrs || {}).have, (N.attrs || {}).low, (N.attrs || {}).known, (N.attrs || {}).need, N.attrFrom,
+  const key = JSON.stringify([logStatus.path, BUILDS[0].title, logName(p), p.level, [...tracker.taken[0]], tracker.ascIds[0].size, questView(0).filter((q) => q.done).length, (N.attrs || {}).have, (N.attrs || {}).low, (N.attrs || {}).known, (N.attrs || {}).need, N.attrFrom,
     p.treePoints, p.treePins, p.treeUnpin, p.treeGates, p.treeNodeAttr, (routeInUse(BUILDS[0], p) || {}).at, p.gemLevels, p.gemCopies, Object.keys(p.gemsOwned || {}).length, p.atlasRank, p.atlasPoints, p.atlasPicks, nodesSeen]);
   const same = routeKept.b === BUILDS[0] && key === routeKept.key;
   if (!same || (routeKept.again && Date.now() >= routeKept.again)) {
@@ -3900,6 +3955,7 @@ function noteUse(channel, a) { if (USED.test(channel) && !(a && ['resize', 'top'
 function onApp(channel, fn) { ipcMain.on(channel, (e, a) => { if (!fromApp(e, channel)) return; noteUse(channel, a); fn(e, a == null ? {} : a); }); }
 function handleApp(channel, fn) { ipcMain.handle(channel, (e, a) => { if (!fromApp(e, channel)) throw new Error('refused'); noteUse(channel, a); return fn(e, a == null ? {} : a); }); }
 app.on('web-contents-created', (_e, wc) => {
+  wc.setAudioMuted(true);
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-navigate', (ev, url) => {
     let from = '';

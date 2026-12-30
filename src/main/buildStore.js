@@ -11,7 +11,7 @@ const scanFit = require('../scanFit');
 const LISTED = 15; // links in the menu
 // Fields of a character that are there only when they were read or typed: name link, picked stage, Gear tab entries, the
 // screen scans, pins, endgame ticks and the flask note.
-const CHAR_FIELDS = ['treePins', 'mainSet', 'treeUnpin', 'treeNodeAttr', 'treeNodeAt', 'treeRoute', 'gemLevels', 'gemCopies', 'nameSeen', 'follow', 'follows', 'before', 'view', 'ownStage', 'attrNeed', 'resExtra', 'sheet', 'spirit', 'treePoints', 'pins', 'endgame', 'flaskAck'];
+const CHAR_FIELDS = ['treePins', 'mainSet', 'treeUnpin', 'treeNodeAttr', 'treeNodeAt', 'treeRoute', 'gemLevels', 'gemCopies', 'gemsIn', 'skillKeys', 'nameSeen', 'follow', 'follows', 'before', 'view', 'ownStage', 'attrNeed', 'resExtra', 'sheet', 'spirit', 'treePoints', 'pins', 'endgame', 'flaskAck'];
 const PRESET = 'preset:', LINKS = 'urls:', SAVED = 'saved:';
 
 const snapKeyOf = (choice) => (choice && choice.preset ? PRESET + choice.preset : LINKS + ((choice && choice.urls) || []).join('|'));
@@ -37,17 +37,17 @@ function makeBuildStore(d) {
   const choiceOf = (i) => (d.state().setup.players || [])[i] || {};
   const setPart = (i, change) => Object.assign(d.state().players[i], change);
 
-  // Clears what belongs to the old character: gems in hand, saved gear, name, passive tracking and CHAR_FIELDS. The quest
-  // list is one list for both players. It goes with player 1's build.
+  // Clears what belongs to the old character: gems in hand, saved gear, name, passive tracking and CHAR_FIELDS. The quests
+  // in the settings are those of the player in the game. The other player keeps its own in players[i].quests.
   function resetPlayer(i) {
     const state = d.state();
     setPart(i, { charName: '', level: 1, equipped: {}, ticks: {}, variants: {}, gemsOwned: {}, savedPassives: [], savedAsc: [] });
-    for (const key of CHAR_FIELDS.concat('savedAscIds')) delete state.players[i][key]; // with no list of the ascendancy fillAscIds reads it from the log
+    for (const key of CHAR_FIELDS.concat('savedAscIds', 'quests')) delete state.players[i][key]; // with no list of the ascendancy fillAscIds reads it from the log
     d.setChar(i, character.newCharacter());
     d.newWorn(i);
     d.noUndo();
     for (const taken of [tracker.taken, tracker.asc, tracker.ascIds]) if (taken && taken[i]) taken[i].clear();
-    if (i === 0) { state.questManual = {}; state.questAutoSaved = []; questAuto.clear(); }
+    if (d.holdsQuests(i)) { state.questManual = {}; state.questAutoSaved = []; questAuto.clear(); }
     d.dropPick();
   }
 
@@ -68,7 +68,7 @@ function makeBuildStore(d) {
     };
     if (p.savedAscIds) snap.ascIds = live('ascIds', p.savedAscIds);
     for (const key of CHAR_FIELDS) if (p[key] != null) snap[key] = p[key];
-    if (i === 0) snap.quests = { manual: copyOf(state.questManual), auto: [...(read ? questAuto : state.questAutoSaved || [])] };
+    if (!d.holdsQuests(i)) { if (p.quests) snap.quests = { manual: copyOf(p.quests.manual), auto: [...(p.quests.auto || [])] }; } else snap.quests = { manual: copyOf(state.questManual), auto: [...(read ? questAuto : state.questAutoSaved || [])] };
     if (choice.urls && Object.keys(choice.levels || {}).length) snap.starts = { urls: choice.urls, levels: choice.levels };
     state.buildSnaps = Object.assign({}, state.buildSnaps, { [snapKeyOf(choice)]: snap });
   }
@@ -86,7 +86,8 @@ function makeBuildStore(d) {
     for (const key of CHAR_FIELDS) if (snap[key] != null && snap[key] !== '' && snap[key] !== false) setPart(i, { [key]: snap[key] });
     if (state.players[i].sheet) setPart(i, { sheet: scanFit.cleanSheet(state.players[i].sheet) });
     d.setChar(i, character.withTyped(character.fromEquipped(snap.equipped, character.clean(snap.character)), (snap.typed || {})[i])); // the older shape fills the slots the record does not have
-    if (i === 0 && snap.quests) {
+    if (snap.quests && !d.holdsQuests(i)) setPart(i, { quests: { manual: copyOf(snap.quests.manual), auto: [...(snap.quests.auto || [])] } });
+    else if (snap.quests) {
       state.questManual = copyOf(snap.quests.manual);
       state.questAutoSaved = [...(snap.quests.auto || [])];
       for (const area of state.questAutoSaved) questAuto.add(area);

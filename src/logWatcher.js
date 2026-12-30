@@ -14,6 +14,7 @@ const LEVEL_RE = /^[^\]]*\] : (.+?) \(([^)]+)\) is now level (\d+)/; // name, cl
 const DEATH_RE = /^[^\]]*\] : (\S+) has been slain\./;
 // An area change has one of two forms: a sentence with "You have entered", or since version 1.0 a [SCENE] line with the name of the area.
 const ZONE_RE = /^[^\]]*\] (?:: You have entered (.+?)\.?\s*$|\[SCENE\] Set Source \[(?!\(null\))(.+?)\])/;
+const AREA_RE = /^[^\]]*\] Generating level (\d+) area "([^"]+)"/; // its level. The zone line with the name follows
 const PASSIVE_RE = /^[^\]]*\] Successfully (allocated|unallocated) passive skill id: ([^,]+), name: (.+?)\s*$/;
 const LOGIN_RE = /^[^\]]*\] Async connecting to \S*\.login\.pathofexile/; // the character list is read again
 const PARTY_RE = /^[^\]]*\] : (\S+) has (?:joined|left) the area\./;  // another player
@@ -27,6 +28,7 @@ const RULES = [
   ['death', DEATH_RE, (m) => ({ name: m[1] }), false],
   ['party', PARTY_RE, (m) => ({ name: m[1] }), true],
   ['level', LEVEL_RE, (m) => ({ name: m[1], cls: m[2], level: Number(m[3]) }), true],
+  ['area', AREA_RE, (m) => ({ level: Number(m[1]), id: m[2] }), true],
   ['zone', ZONE_RE, (m) => ({ zone: m[1] || m[2] }), false],
   ['passive', PASSIVE_RE, (m) => ({ kind: m[1], id: m[2].trim(), name: m[3] }), true],
   ['login', LOGIN_RE, () => ({}), false]

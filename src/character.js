@@ -28,6 +28,7 @@
 const eng = require('./engine');
 const ledger = require('./ledger');
 const stageGear = require('./stageGear');
+const { WEAPON_CLASS } = require('./itemText');
 
 // weapon2: a second weapon of the main set. In the game it is in the off-hand slot, so it takes the place of a shield. weapon3, weapon4 and offhand3
 // have one kind, 'weapon3': the weapons and the off-hand of the other weapon set. ring3: a third ring, for a guide that has one. weaponExtra and
@@ -97,8 +98,14 @@ function fitHands(character, build, phase, item) {
 const atStage = (item, build, phase) => (phase && item && !FLASK_KIND[item.itemClass] ? stageGear.placesForClass(build, phase, item.itemClass) : []);
 function placesFor(item, build, character, phase) {
   const here = atStage(item, build, phase);
-  return here.length && stageGear.itemsOf(phase) ? here : [...new Set(roleIn(item, build, character).concat(here))];
+  if (here.length && stageGear.itemsOf(phase)) return here;
+  const all = [...new Set(roleIn(item, build, character).concat(here))];
+  return all.length || !phase || !(phase.min < CAMPAIGN) ? all : anyHand(item && item.itemClass);
 }
+// In the campaign a character wears what drops: a weapon or off-hand of another class than the guide has a place too.
+const CAMPAIGN = 65;
+const anyHand = (c) => (WEAPON_CLASS.test(c || '') ? ['weapon'] : OFF_CLASS.test(c || '') ? ['offhand'] : []);
+const OFF_CLASS = /Shields$|^(?:Targes|Bucklers|Foci)$/;
 function roleIn(item, build, character) {
   const kind = slotKind(item, build), H = eng.handsOf(build), c = item && item.itemClass;
   if (kind === 'weapon') return ['weapon'].concat(H.second.includes(c) ? 'weapon2' : []);

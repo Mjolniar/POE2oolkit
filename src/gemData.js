@@ -282,4 +282,12 @@ const lineOf = (t) => fold(String(t || '').replace(/\([\d.]+[-\u2013][\d.]+\)/g,
 const LINES = once(() => { const m = new Map(); for (const [t, s] of Object.entries(file('minions').scaling)) m.set(lineOf(t), s); return m; });
 const minionLine = (text) => LINES().get(lineOf(text)) || null;
 
-module.exports = { GEMS, fold, at, nameOf, boundOf, skillOf, rowsOf, setNo, holderOf, attackOf, partAt, supportOf, helpersOf, keyName, fits, rpnText, reserveOf, spiritOf, qualityReserve, buffsOf, minionsOf, minionOf, monstersOf, minionLine };
+// The attribute of a gem, its colour in the game: 'str', 'dex', 'int', or '' when the data has none. as: 'skill' or 'support'.
+const ATTRS = ['str', 'dex', 'int'];
+function attrOf(name, as) {
+  if (as === 'support') { const s = nameOf(name, 'support') || nameOf(String(name).replace(/ I$/, ''), 'support') || nameOf(name + ' I', 'support'); return (s && (GEMS.supports || {})[s]) || ''; }
+  const s = nameOf(name, 'skill'), r = (s && (GEMS.skills || {})[s]) || [], most = Math.max(...[0, 1, 2].map((k) => r[k] || 0));
+  return most > 0 ? ATTRS[r.indexOf(most)] : '';
+}
+
+module.exports = { attrOf, GEMS, fold, at, nameOf, boundOf, skillOf, rowsOf, setNo, holderOf, attackOf, partAt, supportOf, helpersOf, keyName, fits, rpnText, reserveOf, spiritOf, qualityReserve, buffsOf, minionsOf, minionOf, monstersOf, minionLine };

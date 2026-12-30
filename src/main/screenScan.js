@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const gearPlan = require('../gearPlan');
 const gemScan = require('../gemScan');
+const gemData = require('../gemData');
 const ledger = require('../ledger');
 const offerMatch = require('../offerMatch');
 const ritual = require('../ritual');
@@ -105,7 +106,7 @@ function makeScreenScan(d) {
 
   // The point counter of a scan with the taken nodes and the level of that time (buildSteps.openPoints reads them).
   const pointsSeen = (i, points) => Object.assign({ at: Date.now(), taken: tracker.taken[i].size, level: state().players[i].level }, points);
-  const nothingRead = () => 'Nothing readable on ' + (d.visibleCount() > 1 ? 'your half' : 'the screen') + '. Open the character panel (C), skills window or passive tree, then press it again';
+  const nothingRead = () => 'Nothing readable on ' + (d.playing() < 0 ? 'your half' : 'the screen') + '. Open the character panel (C), skills window or passive tree, then press it again';
   // What a scan says. hits: gems that are new. seenOld: gems that were ticked. extra: the other parts. notUsed: figures over the globes that
   // do not fit, or the character that plays now. It is a sentence of its own.
   function scanText({ hits, seenOld, extra, notUsed }) {
@@ -116,6 +117,7 @@ function makeScreenScan(d) {
       text = (extra.length ? 'Updated ' + parts + '. ' : '') + 'Ticked ' + hits.length + ' new: ' + names + (seenOld.length ? ' (' + seenOld.length + ' already ticked)' : '');
     } else if (extra.length) text = 'Updated from screen: ' + parts;
     else if (seenOld.length) text = 'Saw ' + seenOld.join(', ') + ': all already ticked';
+    if (text === nothingRead() && /^Skills panel read/.test(notUsed || '')) return notUsed;
     return notUsed ? text.replace(/\.?$/, '. ') + notUsed : text;
   }
 
@@ -149,6 +151,13 @@ function makeScreenScan(d) {
     return ritual.rate({ found, table, uniques: d.uniques(), tribute: ritual.tribute(text), altars: ritual.altars(text), divine: divine ? divine.value : 0 });
   }
 
+  // The skills panel is open and has no gem of the guide: the skills on it.
+  const PANEL = /\bSUPPORT GEM CAPACITY\b/i;
+  function skillsOnly(text, hits, seenOld) {
+    if (hits.length || seenOld.length || !PANEL.test(text)) return '';
+    const seen = gemScan.findGems(text, Object.keys(gemData.GEMS.skills || {}));
+    return 'Skills panel read. No gem of the guide on it' + (seen.length ? ': ' + seen.slice(0, 6).join(', ') : '') + '.';
+  }
   // The text of one half goes to its player. While another character plays, nothing of it is saved. Returns the rewards to show or null.
   function take(i, { text, panel }, img) {
     const p = state().players[i], other = d.otherPlays(), extra = [];
@@ -174,7 +183,7 @@ function makeScreenScan(d) {
       if (rune) extra.push('Ritual offers'); else if (ritual.isOpen(text)) extra.push('no Ritual offer: the pictures were not found');
     }
 
-    const notUsed = other ? other + ' plays now. Nothing of the scan is saved.' : read && !sheet && read.refused.length ? 'Not used: ' + read.refused.join('; ') + '.' : '';
+    const notUsed = other ? other + ' plays now. Nothing of the scan is saved.' : skillsOnly(text, hits, seenOld) || (read && !sheet && read.refused.length ? 'Not used: ' + read.refused.join('; ') + '.' : '');
     d.send(i, 'toast', { text: scanText({ hits, seenOld, extra, notUsed }) });
     try {
       const attrs = panel && panel.attrText ? '\n--- attributes strip ---\n' + panel.attrText : '';
@@ -223,7 +232,7 @@ function makeScreenScan(d) {
 
   // from 'button': the user pressed Scan on a page. The main window can stand over the game, so it is minimized for the picture.
   async function scanGems(from) {
-    const count = Math.min(d.visibleCount(), d.builds().length);
+    const all = Math.min(d.visibleCount(), d.builds().length), alone = d.playing() >= 0, count = alone ? Math.min(all, 1) : all; // alone: one character has the whole screen
     if (scanning || !count) return;
     scanning = true;
     d.notePlay();
@@ -238,7 +247,8 @@ function makeScreenScan(d) {
       const size = shot.getSize(), edge = (i) => Math.floor(size.width * i / count), rewards = [];
       for (let i = 0; i < count; i++) {
         const half = shot.crop({ x: edge(i), y: 0, width: edge(i + 1) - edge(i), height: size.height });
-        rewards.push(take(i, await readHalf(half, i), half));
+        const read = await readHalf(half, i);
+        rewards.push(take(alone ? d.playsIn(read.text) : i, read, half));
       }
       const rune = rewards.find(Boolean);
       if (rune) { try { d.showRuneResult(rune); } catch (e) { exitLog('Runeshape window failed ' + ((e && e.message) || e)); } }
@@ -255,7 +265,7 @@ function makeScreenScan(d) {
     }
   }
 
-  return { scanGems, readItemAt, scanCandidates, pointsSeen, nothingRead, scanText, scanning: () => scanning, lastError: () => lastError };
+  return { gemsOf, scanGems, readItemAt, scanCandidates, pointsSeen, nothingRead, scanText, scanning: () => scanning, lastError: () => lastError };
 }
 
 module.exports = { makeScreenScan };

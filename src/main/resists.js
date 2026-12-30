@@ -35,7 +35,7 @@ function makeResists(d) {
     for (const worn of Object.values(p.equipped || {})) {
       for (const item of gearPlan.listOf(worn)) { gearItems++; addStats(gear, gearPlan.itemStats(item).stats); }
     }
-    for (const q of d.quests()) {
+    for (const q of d.quests(i)) {
       if (!q.done && (!done || q.manual)) continue; // a done campaign has every reward but those the user unticked
       for (const s of engine.statsFromLine(q.reward) || []) addStats(quest, { [s.key]: s.value });
     }

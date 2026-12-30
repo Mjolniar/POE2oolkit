@@ -128,4 +128,21 @@ function squireGear(build) {
   return { classes: pick('cls'), bases: [...new Set(items.filter((x) => !x.unique).map((x) => x.base || x.name).filter(Boolean))] };
 }
 
-module.exports = { unlistedJewels, furtherPlaces, setsOf, nodesOf, supportsOf, compare, gearOf, stageItems, setChange, mainSetOf, setsText, squireGear, bare, titleOf, runesOf };
+// Which sockets have their support gem. p.gemsIn: { 'skill|support': true }, the sockets the user marked one by one. Without a mark of a support its name in
+// p.gemsOwned counts for every socket.
+const socketKey = (skill, support) => skill + '|' + support;
+const marksOf = (p, support) => Object.keys((p && p.gemsIn) || {}).filter((k) => k.endsWith('|' + support));
+const inSocket = (p, skill, support) => (marksOf(p, support).length ? !!p.gemsIn[socketKey(skill, support)] : !!((p && p.gemsOwned) || {})[support]);
+// Turns one socket on or off. build: for the other skills with the same support.
+function flipSocket(p, build, skill, support) {
+  const on = inSocket(p, skill, support), key = socketKey(skill, support), all = [...new Set(build.phases.flatMap((ph) => (ph.gems || []).filter(([, sups]) => (sups || []).includes(support)).map(([s]) => s)))];
+  p.gemsIn = Object.assign({}, p.gemsIn);
+  p.gemsOwned = Object.assign({}, p.gemsOwned);
+  if (on && !marksOf(p, support).length) for (const s of all) p.gemsIn[socketKey(s, support)] = true;
+  if (on) delete p.gemsIn[key]; else p.gemsIn[key] = true;
+  if (marksOf(p, support).length) p.gemsOwned[support] = true; else delete p.gemsOwned[support];
+}
+// The name alone counts again: every socket, or none.
+function clearSockets(p, support) { for (const k of marksOf(p, support)) delete p.gemsIn[k]; }
+
+module.exports = { marksOf, inSocket, flipSocket, clearSockets, unlistedJewels, furtherPlaces, setsOf, nodesOf, supportsOf, compare, gearOf, stageItems, setChange, mainSetOf, setsText, squireGear, bare, titleOf, runesOf };

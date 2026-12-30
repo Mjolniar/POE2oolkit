@@ -52,9 +52,12 @@ class PassiveTracker {
     for (const field of ['taken', 'asc', 'ascIds']) this[field] = this.builds.map(() => new Set());
   }
 
+  // The players a line can belong to. only: the one in the game when two characters belong to one person, else -1 (src/main/onePlays.js).
+  inGame() { const all = this.builds.map((_, i) => i); return this.only >= 0 && this.only < all.length ? [this.only] : all; }
+
   // The player whose ascendancy or class the node belongs to. The guide's node names decide between two players.
   ascPlayer(ascendancy, name) {
-    const cls = this.ascClass[ascendancy], nm = lower(name), all = this.builds.map((_, i) => i);
+    const cls = this.ascClass[ascendancy], nm = lower(name), all = this.inGame();
     for (const fits of [(i) => this.builds[i].ascendancy === ascendancy, (i) => this.builds[i].className === cls]) {
       const hit = all.filter(fits), named = hit.filter((i) => this.ascNames[i].has(nm));
       if (hit.length === 1) return hit[0];
@@ -80,7 +83,7 @@ class PassiveTracker {
   // A new node goes to the one player it touches. Several players or none: to the one whose guide has it. No single player is left: -1, and no tree changes.
   // A node that a player has already is not added again.
   applyPassive(add, id) {
-    const players = this.builds.map((_, i) => i), holder = players.find((i) => this.taken[i].has(id));
+    const players = this.inGame(), holder = players.find((i) => this.taken[i].has(id));
     if (!add) {
       if (holder === undefined) return -1;
       this.taken[holder].delete(id);
@@ -107,8 +110,8 @@ class PassiveTracker {
       return i;
     }
     // An id the tree data does not hold: by the guide's names.
-    const i = this.ascNames.findIndex((names) => names.has(lower(name)));
-    if (i < 0) return -1;
+    const i = this.inGame().find((k) => this.ascNames[k].has(lower(name)));
+    if (i === undefined) return -1;
     if (add) this.asc[i].add(name); else this.asc[i].delete(name);
     return i;
   }

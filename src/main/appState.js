@@ -3,7 +3,7 @@
 //   sections(ctx) -> { nav(), faults(), home(), prices(), build(), settings() }   each returns plain data
 //   makePusher({ send, sections, page, log }) -> { dirty(...names), show(page), open(), close(), live(), flush() }
 // Message to the page: { v, page, sec: { name: data } }. A section is in it when its JSON changed since the last message.
-//   nav       { page, title, pid, char, level, update, badges, own, open, theme, sound, note }
+//   nav       { page, title, pid, char, level, update, badges, own, open, theme, note }
 //             own: the page runs in an own window. open: that window exists now
 //   faults    [{ key, text, act, until }]   until: the page counts the seconds to this time
 //   home      { last, recent, craft, step, more, copy, reading }   last: checkView without its lines. copy: why Ctrl+D starts no check now, see keysView in main.js
@@ -17,6 +17,7 @@
 //             flaskPlan: flaskView of src/flaskPlan.js without its options, null when it failed. A row has the worn, capture
 //             and change fields of a gear row
 //             tree.route: the checked plan (routeOf in src/buildSteps.js), null when the points of the guide are shown
+//             play: playOf of src/skillUse.js, the key of each skill and when to press it
 //   settings  { build, char, level, guides, players, league, log, filter, look, screens, keys, update }
 // A page gets the section of its own name, and nav and faults on every page (NEEDS).
 // ctx: functions of main.js, see the call there. ctx.who() is the player on screen.
@@ -33,6 +34,7 @@ const { money } = require('../sellPrice');
 const buildDemand = require('../buildDemand');
 const gemData = require('../gemData');
 const guideParts = require('../guideParts');
+const skillUse = require('../skillUse');
 const { rowPlace } = require('../character');
 
 const NEEDS = { home: ['home'], prices: ['prices'], craft: [], build: ['build'], atlas: [], settings: ['settings'] };
@@ -259,7 +261,7 @@ function sections(ctx) {
   const inputOf = (i) => once('in' + i, () => {
     const gear = ctx.gear(i), last = ctx.lastItem(), plan = ctx.flaskPlan(i);
     return {
-      build: ctx.builds()[i], player: ctx.player(i), gear, res: ctx.res(i), quests: ctx.quests(), questsAll: ctx.questsAll ? ctx.questsAll() : ctx.quests(), tree: ctx.treeData, route: steps.withoutSkipped(ctx.route(i, gear), (gear || {}).goals, (ctx.player(i) || {}).endgame), zone: ctx.zone(i),
+      build: ctx.builds()[i], player: ctx.player(i), gear, res: ctx.res(i), quests: ctx.quests(i), questsAll: ctx.questsAll ? ctx.questsAll(i) : ctx.quests(i), tree: ctx.treeData, route: steps.withoutSkipped(ctx.route(i, gear), (gear || {}).goals, (ctx.player(i) || {}).endgame), zone: ctx.zone(i),
       flaskPlan: plan ? { slots: plan.slots, rows: plan.rows, effects: plan.effects, next: plan.next, notes: plan.notes, guide: plan.guide || null } : null,
       item: last && last.results[i] ? { at: last.at, name: last.name, base: last.base, result: last.results[i] } : null, now: Date.now()
     };
@@ -273,7 +275,7 @@ function sections(ctx) {
       title: ctx.title, pid: i, char: p.charName || '', level: p.level || 0, page: ctx.page(),
       update: u.available ? { version: u.available.version, busy: !!u.busy, error: u.error || '' } : null,
       badges: { build: warn, craft: 0 }, without: has('craft') ? [] : ['craft'], own: { craft: ctx.own('craft'), atlas: ctx.own('atlas') }, open: { craft: ctx.ownOpen('craft'), atlas: ctx.ownOpen('atlas') },
-      theme: ui.theme, sound: ui.sound !== false, note: ctx.closing() ? 'close' : ''
+      theme: ui.theme, note: ctx.closing() ? 'close' : ''
     };
   }
 
@@ -473,6 +475,7 @@ function sections(ctx) {
       typed: { need: p.attrNeed || {}, hint: Object.fromEntries(['str', 'dex', 'int'].map((k) => [k, attrs ? attrs[k].need : (ph.attrs || {})[k] || 0])), extra: p.resExtra || {}, notes: ((o.gear || {}).summary || {}).typedNotes || [] },
       flaskPlan: o.flaskPlan ? Object.assign({}, o.flaskPlan, { guide: (o.flaskPlan.guide || {})[at] || [], rows: o.flaskPlan.rows.map((r) => Object.assign({}, r, placeInfo(p, r.slot))) }) : null,
       gems: Object.assign(G, { next: steps.nextStage(o, at), pick: ctx.gemPick(i), scanKey: ctx.key('scan'), main: ledger.mainSkill(b, ph) || '', top: ledger.maxGemLevel(p.level), vendor: (b.vendor || []).map((x) => ({ label: x.label, text: x.text })) }),
+      play: skillUse.playOf({ idx: at, rowsAt: (k) => (k === at ? G : steps.gemsOf(o, k)).rows, main: (k) => ledger.mainSkill(b, b.phases[k]) || '', keys: ctx.gameKeys(), saved: p.skillKeys }),
       tree: T ? {
         points: (route && route.points) || null, used: T.used, size: T.size, taken: T.taken, route: route ? { next: route.next, steps: route.steps, refund: route.refund, nodes: route.nodes || [] } : null,
         sets: setsOf(T, o), link: route ? '' : steps.linkText(T), ahead: route ? '' : T.ahead, next: T.next, goals: route ? [] : T.goals.slice(0, 10), more: route ? 0 : Math.max(0, T.goals.length - 10),
@@ -490,9 +493,9 @@ function sections(ctx) {
       pid: i,
       build: { title: b ? b.title || '' : '', cls: b ? b.className + (b.ascendancy ? ', ' + b.ascendancy : '') : '', choices: links.choices || [], current: links.current || '' },
       char: p.charName || '', needName: !!b && !p.charName && (!b.classMatch || b.classMatch === '.'), noLine: !!p.charName && p.nameSeen === false && !!log.ok, level: p.level || 0, guides: { at: g.fetchedAt || null, stages: g.stages || 0, busy: !!g.busy, errors: g.errors || [] },
-      players: ctx.players() > 1 ? ctx.players() : null, league: ui.league, log: { ok: !!log.ok, path: ctx.logPath(), typed: !!ctx.logTyped() },
+      players: ctx.players() > 1 ? ctx.players() : null, beside: !!ctx.beside && ctx.beside(), plays: ctx.plays ? ctx.plays() : 0, league: ui.league, log: { ok: !!log.ok, path: ctx.logPath(), typed: !!ctx.logTyped() },
       filter: { at: f.at || null, saved: !!f.path, error: f.error || '', auto: !!f.auto },
-      look: { theme: ui.theme, themes: ctx.themes, scale: ui.scale, sound: ui.sound !== false }, screens: ctx.screens(), sell: sellOf(),
+      look: { theme: ui.theme, themes: ctx.themes, scale: ui.scale }, screens: ctx.screens(), sell: sellOf(),
       // A key with no use now is left out when it cannot be changed: Ctrl+Shift+C while the clipboard helper runs.
       keys: ctx.keys().filter((k) => k.state !== 'off' || k.id === 'copyKey' || ctx.canSet(k.id)).map((k) => Object.assign({}, k, { set: ctx.canSet(k.id), wait: edit.wait === k.id, error: edit.id === k.id ? edit.error : '' })),
       update: { current: u.current, version: u.available ? u.available.version : '', busy: !!u.busy, checking: !!u.checking, error: u.error || '', at: u.checkedAt || null, auto: !!u.auto, canAuto: !!u.canAuto, wait: u.wait || '' }

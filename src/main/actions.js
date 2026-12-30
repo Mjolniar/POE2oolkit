@@ -8,6 +8,7 @@
 // through it.
 const engine = require('../engine');
 const character = require('../character');
+const guideParts = require('../guideParts');
 const scanFit = require('../scanFit');
 
 const TRADE = /^https:\/\/www\.pathofexile\.com\/trade2\//;
@@ -91,10 +92,10 @@ function makeActions(d) {
     setsDone: saved((a, i, p) => { if (p.mainSet) p.mainSet = Object.assign({}, p.mainSet, { from: 0 }); }), // the main weapons are in the set of the stage
     flaskAck: saved((a, i, p) => { if (+a.level > (p.flaskAck || 0)) p.flaskAck = +a.level; }),
     variant: saved((a, i, p) => { const v = p.variants = p.variants || {}; v[a.key] = !v[a.key]; }, (a) => !!a.key),
-    quest: setting((a) => {
-      const row = d.questView().find(({ key }) => key === a.key);
+    quest: setting((a, i) => {
+      const row = d.questView(i).find(({ key }) => key === a.key);
       if (!row) return false;
-      d.state.questManual[row.key] = !row.done;
+      d.questsOf(i).manual[row.key] = !row.done;
       return true;
     }),
 
@@ -196,8 +197,12 @@ function makeActions(d) {
       players.forEach((n) => d.markGem(n, pick.name));
       d.gemPick = null;
     }),
-    gemsBulk: saved((a, i, p) => { p.gemsOwned = { ...p.gemsOwned, ...Object.fromEntries([].concat(Array.isArray(a.names) ? a.names : []).slice(0, 80).map((name) => [String(name), true])) }; }),
-    gemOwned: saved((a, i, p) => { p.gemsOwned = p.gemsOwned || {}; flip(p.gemsOwned, a.name); }, (a) => !!a.name),
+    gemsBulk: saved((a, i, p) => { for (const name of [].concat(Array.isArray(a.names) ? a.names : []).slice(0, 80)) guideParts.clearSockets(p, String(name)); p.gemsOwned = { ...p.gemsOwned, ...Object.fromEntries([].concat(Array.isArray(a.names) ? a.names : []).slice(0, 80).map((name) => [String(name), true])) }; }),
+    gemOwned: saved((a, i, p) => { p.gemsOwned = p.gemsOwned || {}; if (guideParts.marksOf(p, a.name).length) { guideParts.clearSockets(p, a.name); if (!a.off) { p.gemsOwned[a.name] = true; return; } } flip(p.gemsOwned, a.name); }, (a) => !!a.name),
+    // The place of a skill on the skill bar, 0 for no key. Another skill with that place gets the next free one.
+    skillKey: saved((a, i, p) => { const n = +a.slot; p.skillKeys = Object.assign(Object.fromEntries(Object.entries(p.skillKeys || {}).filter(([s, k]) => s !== a.skill && (!n || +k !== n))), { [a.skill]: n }); }, (a, i) => /^(\d|1[0-3])$/.test(String(a.slot)) && BUILDS[i].phases.some((ph) => (ph.gems || []).some(([s]) => s === a.skill))),
+    skillKeysReset: saved((a, i, p) => { delete p.skillKeys; }),
+    gemSocket: saved((a, i, p) => guideParts.flipSocket(p, BUILDS[i], a.skill, a.name), (a, i) => BUILDS[i].phases.some((ph) => (ph.gems || []).some(([s, sups]) => s === a.skill && (sups || []).includes(a.name)))),
     // The level of a skill gem as the user typed it. The gem counts as in hand. An empty field takes the typed level back to the one of
     // the last copy. A copied level is removed with its copy. A skill can stand among the supports of another one: a curse in Ezomyte Standard.
     gemLevel: saved((a, i, p) => {
@@ -264,7 +269,6 @@ function makeActions(d) {
     // ---------- settings ----------
     ui: setting((a) => {
       const take = {
-        sound: (v) => !!v,
         league: (v) => String(v).trim().slice(0, 60) || 'Standard',
         theme: (v) => (d.THEMES.includes(v) ? v : undefined),
         scale: (v) => (+v > 0 ? between(+v, 0.8, 1.5) : undefined),
@@ -286,6 +290,8 @@ function makeActions(d) {
     refreshGuides: plain(() => d.refreshGuides(true)),
     changeBuild: plain((a, i) => d.changeBuild(i, a.urls, a.preset)),
     pickBuild: plain((a, i) => d.pickBuild(i, a.id), (a) => !!a.id),
+    beside: plain((a) => d.setBeside(!!+a.on)),
+    plays: plain((a) => d.playsNow(+a.i), (a) => +a.i === 0 || +a.i === 1),
     playerCount: plain((a) => { setTimeout(() => d.setPlayerCount(+a.n), 0); }, (a) => +a.n === 1 || +a.n === 2),
     openCapture: plain(() => d.openCapture()),
     copy: plain((a, i) => { d.copyText(text(a.text)); toast(i, { kind: 'copy', text: 'Copied: ' + (a.label || 'text') }); }),

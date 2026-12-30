@@ -26,5 +26,12 @@
   --xt-font: "Segoe UI", system-ui, Arial, sans-serif;
   --xt-mono: Consolas, "Courier New", monospace;
   --xt-radius: 6px;
+  /* gems: the colour of the attribute, and a dark one for a filled socket */
+  --xt-str: #f0867c;
+  --xt-dex: #6fc46a;
+  --xt-int: #7aa5f2;
+  --xt-str-fill: #4a2422;
+  --xt-dex-fill: #21401f;
+  --xt-int-fill: #22335a;
 }
 ::placeholder { color: var(--xt-dim); opacity: 1; }

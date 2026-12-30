@@ -59,7 +59,7 @@ function makeStub(opt) {
   const readyPromise = new Promise((r) => { ready = r; });
   const folder = (k) => { const f = path.join(dir, k === 'documents' ? 'docs' : k); fs.mkdirSync(f, { recursive: true }); return f; };
   Object.assign(app, {
-    isPackaged: true, requestSingleInstanceLock: () => true, whenReady: () => readyPromise,
+    isPackaged: true, isReady: () => true, requestSingleInstanceLock: () => true, whenReady: () => readyPromise,
     commandLine: { appendSwitch: (k, v) => stub.switches.push([k, v, calls.length]) },
     getVersion: () => JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).version,
     getPath: folder,
@@ -132,7 +132,7 @@ function makeStub(opt) {
     screen: Object.assign(new EventEmitter(), { getAllDisplays: () => displays.slice(), getPrimaryDisplay: () => display, getDisplayMatching: matching, getDisplayNearestPoint: nearest, screenToDipPoint: toDip, getCursorScreenPoint: () => Object.assign({}, stub.cursor) }),
     Tray: class extends EventEmitter { constructor() { super(); stub.tray = this; } setToolTip() {} setContextMenu(m) { this.menu = m; } },
     Menu: { buildFromTemplate: (x) => x, setApplicationMenu: (m) => { stub.menu = m; } },
-    dialog: { showErrorBox: (title, text) => calls.push(['errorBox', title, text]) },
+    dialog: { showErrorBox: (title, text) => calls.push(['errorBox', title, text]), showMessageBoxSync: (o) => { calls.push(['errorBox', o.title, o.detail]); return 0; } },
     nativeImage: { createFromPath: () => ({}) },
     net: { fetch: (u, o) => stub.fetch(u, o) }
   };
