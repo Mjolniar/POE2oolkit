@@ -9,6 +9,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 | Part | Content |
 |---|---|
 | Price check | Ctrl+D on an item in the game shows an estimate, then a price from trade listings, with an amount to list at |
+| Currency exchange | Ctrl+D on an item in the currency exchange window shows its poe.ninja price |
 | Build | Reads a Mobalytics PoE 2 guide of any class from its link. Shows gear, gems, passives, quests and the next steps for the level of the character |
 | Gear | Compares copied items with the worn ones: damage, life, resistances, requirements |
 | Atlas | Atlas trees, Genesis Tree, atlas masters and temple rooms, with routes |
@@ -54,7 +55,7 @@ Settings has the list of the keys of the program. All of them except Ctrl+D can 
 ## What it touches
 
 - Clipboard: the item text the game copies.
-- Screen: one picture of the game's monitor for each press of the scan key, read with the text recognition of Windows. It stays on the PC.
+- Screen: one picture of the game's monitor for each press of the scan key, and for a press of Ctrl+D that gave no copy, read with the text recognition of Windows. It stays on the PC.
 - Game log `Client.txt`: levels, passives, zones and deaths.
 - Input: on Ctrl+D the program releases D and presses C once, so the game copies the item. It sends no click and no other key.
 - Game: its memory and files are not read or changed. The loot filter is a new file in the filter folder.

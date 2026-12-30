@@ -168,8 +168,11 @@ async function run(k, ...answers) {
 
   // The switch: no search, the table figure or the reason.
   op.OTHER_SEARCH.on = false;
+  check('OTHER_SEARCH off: a Waystone still has its search', op.OTHER_SEARCH.kinds.join() === 'waystone' && pc.plan(T.waystone).ok === true);
+  op.OTHER_SEARCH.kinds = [];
   const off = Object.fromEntries(Object.entries(T).map(([k, t]) => [k, pc.plan(t)]));
   op.OTHER_SEARCH.on = true;
+  op.OTHER_SEARCH.kinds = ['waystone'];
   check('OTHER_SEARCH off: no plan has a search', Object.values(off).every((p) => !p.ok && p.reason), Object.keys(off).filter((k) => off[k].ok));
   check('OTHER_SEARCH off: the table figure stays', pc.firstFigure(off.skill, store, rates, { table }).ex === 128 && pc.firstFigure(off.lavish, store, rates, { table }).ex > 60);
   check('OTHER_SEARCH off: an unidentified item has its card with the reason', pc.unidentifiedCard(off.sword, store, rates).lines[0] === op.NO_SEARCH);

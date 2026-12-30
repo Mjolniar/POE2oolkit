@@ -96,7 +96,7 @@ function todoOf(c, rates) {
   return { key: 'measure', text: 'Check it again. No price was measured.', why };
 }
 function adviceLine(c, rates) {
-  if (c.amount || (c.lines || []).some((l) => /^List: /.test(l))) return ''; // the head or the first line has the amount
+  if (c.amount || (c.lines || []).some((l) => /^List: /.test(l)) || /^About .+ each$/.test(c.head || '')) return ''; // the head or the first line has the amount or the price
   const t = todoOf(c, rates);
   return t ? 'Do: ' + t.text.replace(/\.$/, '') + '.' : '';
 }

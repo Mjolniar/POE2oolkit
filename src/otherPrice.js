@@ -19,8 +19,8 @@
 // a search is an ask. An ask is an unsold offer.
 const sellPrice = require('./sellPrice');
 
-// The searches of this file. No live test was made before version 1.5.5. Off: the card shows the table figure or the reason.
-const OTHER_SEARCH = { on: false };
+// The searches of this file. on: every kind has a search. kinds: the kinds that have one with on: false. The others show the table figure or the reason.
+const OTHER_SEARCH = { on: false, kinds: ['waystone'] };
 const NO_SEARCH = 'No search for this item type.'; // src/main/checkView.js reads this text as "price it by hand"
 
 const pc = () => require('./priceCheck'); // that file loads this one
@@ -93,7 +93,7 @@ function base(item, head, more, other) {
   p.baseOnly = !p.picks.length;
   p.other = Object.assign({ what: '', mixed: '', shown: [], wide: [], filtered: false }, other);
   if (item.unidentified) p.unidentified = true;
-  return OTHER_SEARCH.on ? p : none(item, head, NO_SEARCH, p);
+  return OTHER_SEARCH.on || OTHER_SEARCH.kinds.includes(other.kind) ? p : none(item, head, NO_SEARCH, p);
 }
 // A plan without a search.
 function none(item, head, reason, from) {

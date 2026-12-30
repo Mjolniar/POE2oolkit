@@ -14,6 +14,7 @@ const offerMatch = require('../offerMatch');
 const ritual = require('../ritual');
 const runeshape = require('../runeshape');
 const screenRead = require('../screenRead');
+const exchangeRead = require('../exchangeRead');
 
 const SHOT_WAIT = 10000;       // Windows can leave the request for the picture open
 const OCR_WAIT = 20000;
@@ -195,6 +196,31 @@ function makeScreenScan(d) {
     return source.thumbnail;
   }
 
+  // The item of the currency exchange under a point of the screen (src/exchangeRead.js): { name }, { text } or null. One picture for each call.
+  // No second call runs beside a call or a scan. An error is thrown.
+  let reading = false;
+  async function readItemAt(display, point, table) {
+    if (scanning || reading || !table) return null;
+    reading = true;
+    try {
+      const shot = await picture(display), size = shot.getSize(), by = size.width / display.bounds.width, unit = size.height / 1080;
+      const at = { x: (point.x - display.bounds.x) * by, y: (point.y - display.bounds.y) * by }, area = exchangeRead.areaOf(at, unit);
+      const left = Math.max(0, Math.round(area.left)), top = Math.max(0, Math.round(area.top)), part = cut(shot, left, top, area.right, area.bottom, { width: 20, height: 20 });
+      if (!part) return null;
+      keep('last-exchange.png', part.toPNG());
+      let found = null;
+      for (const times of exchangeRead.TIMES) {
+        const big = enlarge(part, times, SIDE), up = big.getSize().width / part.getSize().width;
+        const text = await readText(big, path.join(os.tmpdir(), 'poe2-overlay-exchange-' + times + '-' + Date.now() + '.png'), true);
+        if (text == null) throw new Error('Windows OCR: ' + lastError.split(/\r?\n/)[0].slice(0, 120));
+        const item = exchangeRead.itemAt(screenRead.parseBoxes(text), { x: (at.x - left) * up, y: (at.y - top) * up }, unit * up, table);
+        if (item && item.name) return item;
+        found = found || item;
+      }
+      return found;
+    } finally { reading = false; }
+  }
+
   // from 'button': the user pressed Scan on a page. The main window can stand over the game, so it is minimized for the picture.
   async function scanGems(from) {
     const count = Math.min(d.visibleCount(), d.builds().length);
@@ -229,7 +255,7 @@ function makeScreenScan(d) {
     }
   }
 
-  return { scanGems, scanCandidates, pointsSeen, nothingRead, scanText, scanning: () => scanning, lastError: () => lastError };
+  return { scanGems, readItemAt, scanCandidates, pointsSeen, nothingRead, scanText, scanning: () => scanning, lastError: () => lastError };
 }
 
 module.exports = { makeScreenScan };

@@ -44,6 +44,7 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 const engine = require('./src/engine');
 const runeshape = require('./src/runeshape');
+const exchangeRead = require('./src/exchangeRead');
 const gearPlan = require('./src/gearPlan');
 const stageGear = require('./src/stageGear');
 const flaskPlan = require('./src/flaskPlan');
@@ -569,15 +570,32 @@ let selfCopyAt = 0;     // when the helper pressed the game's copy key
 let copySentAt = 0;     // the same time, cleared when the clipboard change arrives
 let hotLogged = false;  // the hotkey registration was written to the log once
 let copyKeyTaken = false; // another program holds Ctrl+D
+let copySentAtPoint = null; // the same place as a point
+let exchangeAt = 0;     // when an item of the currency exchange was read
+const COPY_WAIT = 1200, COPY_WAIT_EXCHANGE = 450; // the time a copy has. In the exchange window the game makes none, so the next press waits less
 let copySentFrom = '';  // where the pointer was at the press
-function pointerText() { try { const p = screen.getCursorScreenPoint(); return p.x + ', ' + p.y; } catch (_) { return 'unknown'; } }
+function pointerAt() { try { return screen.getCursorScreenPoint(); } catch (_) { return null; } }
+function pointerText() { const p = pointerAt(); return p ? p.x + ', ' + p.y : 'unknown'; }
 // A press with no clipboard change after it is written to the log and shown on a small card: the game made no copy
-// (no item under the pointer, or the game did not take the key).
-function copyCheck() {
-  if (!copySentAt || Date.now() - copySentAt < 1100) return;
+// (no item under the pointer, or the game did not take the key). The currency exchange of the game makes no copy of its items: the name under
+// the pointer is read from one picture of the screen, and its price is shown.
+function copyCheck(wait) {
+  if (!copySentAt || Date.now() - copySentAt < wait - 100) return;
   copySentAt = 0;
   exitLog('copy key: the clipboard did not change after the press. Pointer at ' + copySentFrom);
-  showNoItem('No item read', 'The game made no copy. Hover an item and press Ctrl+D.', NO_ITEM_MS);
+  exchangeItem(copySentAtPoint).then((item) => {
+    if (item && item.name) { exchangeAt = Date.now(); priceRequest(exchangeRead.itemText(item.name)); return; }
+    const text = item && item.text.length >= 4 ? item.text.slice(0, 60) : '';
+    showNoItem('No item read', 'The game made no copy. ' + (text ? 'The text under the pointer is in no price list: ' + text + '.' : 'Hover an item and press Ctrl+D.'), NO_ITEM_MS);
+  });
+}
+async function exchangeItem(point) {
+  if (!point || !priceOn() || capture) return null;
+  try {
+    const item = await screenScan.readItemAt(screen.getDisplayNearestPoint(point), point, runePrices());
+    if (item) exitLog('copy key: text under the pointer: ' + (item.name || item.text + ' (in no price list)'));
+    return item;
+  } catch (e) { exitLog('copy key: the screen was not read. ' + ((e && e.message) || e)); return null; }
 }
 let priceShow = false;  // cards were sent to the page and the window waits for its layout report
 let priceStay = 0;      // the results on screen stay until this time
@@ -1794,7 +1812,7 @@ function onClipLine(line) {
   else if (clip) { const sent = copySentAt; if (onClipChange(!!sent && Date.now() - sent < 1500, 0, clip[1])) copySentAt = 0; }
   else if (line === 'ctrl 1') onCtrlLine(true);
   else if (line === 'ctrl 0') onCtrlLine(false);
-  else if (line.startsWith('sent')) { selfCopyAt = Date.now(); copySentAt = Date.now(); copySentFrom = pointerText(); setTimeout(copyCheck, 1200); exitLog('copy key: Ctrl+C sent to the game' + (line === 'sent hot' ? ' (hotkey)' : line === 'sent poll' ? ' (key state)' : '')); }
+  else if (line.startsWith('sent')) { selfCopyAt = Date.now(); copySentAt = Date.now(); copySentFrom = pointerText(); copySentAtPoint = pointerAt(); const wait = Date.now() - exchangeAt < 60000 ? COPY_WAIT_EXCHANGE : COPY_WAIT; setTimeout(() => copyCheck(wait), wait); exitLog('copy key: Ctrl+C sent to the game' + (line === 'sent hot' ? ' (hotkey)' : line === 'sent poll' ? ' (key state)' : '')); }
   else if (line === 'miss ctrl') { exitLog('copy key: Ctrl+D seen, no copy sent. Ctrl was released before the copy'); showNoItem('No item read', 'Ctrl was released too early. Hold Ctrl and press D.', REASON_MS); }
   else if (line === 'miss front') { exitLog('copy key: Ctrl+D seen, no copy sent. The game window was not in front'); showNoItem('No item read', 'The game was not in front. Go back to the game and press Ctrl+D.', REASON_MS); }
   else if (line === 'back 0') exitLog('price window: Windows did not give the focus to the game');

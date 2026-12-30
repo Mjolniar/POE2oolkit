@@ -636,10 +636,18 @@ function amountOf(each, rates) {
 }
 // The card of such an item: { kind, head, lines, url, each, n } or null. The lists of EXCHANGE in src/currencyPrices.js are prices of the
 // currency exchange in the game.
+// The item text of src/exchangeRead.js ends with EXCHANGE_TEXT: the player stands in the exchange window, so the card has no list amount. It has
+// the number of items that one Divine and one Chaos Orb buy.
+const EXCHANGE_TEXT = /^Read in the currency exchange$/m;
+function buysLine(e, rates) {
+  const got = [['Divine', rates && rates.divine], ['Chaos', rates && rates.chaos], ['Exalted', 1]].filter(([, v]) => v > 0 && v / e.each >= 1.05).map(([name, v]) => '1 ' + name + ' buys about ' + (v / e.each >= 10 ? Math.round(v / e.each).toLocaleString('en-US') : Math.round(v / e.each * 10) / 10));
+  return got.length ? [got.join('. ') + '.'] : [];
+}
 function stackFigure(text, table, rates) {
   const e = stackEntry(text, table);
   if (!e) return null;
   const traded = require('./currencyPrices').EXCHANGE.includes(e.category);
+  if (EXCHANGE_TEXT.test(text)) return { kind: 'est', head: 'About ' + money(e.each, rates) + ' each', lines: buysLine(e, rates).concat('poe.ninja price of ' + (String(e.asOf).slice(0, 10) || 'unknown date') + (traded ? ', from the currency exchange in the game.' : ', from trade listings.')), url: '', each: e.each, n: 1 };
   const list = amountOf(e.each, rates), off = Math.abs(list.ex / e.each - 1) > 0.05 ? ' Its price is ' + money(e.each, rates) + ' each. The amount is rounded.' : '';
   const lines = ['List: ' + list.text + '.', 'poe.ninja price of ' + (String(e.asOf).slice(0, 10) || 'unknown date') + (traded ? ', from the currency exchange in the game. The item sells there.' : ', from trade listings.') + off];
   if (e.n > 1) lines.push('Stack of ' + e.n + ': about ' + money(e.each * e.n, rates) + '.');
