@@ -143,6 +143,14 @@ function flipSocket(p, build, skill, support) {
   if (on) delete p.gemsIn[key]; else p.gemsIn[key] = true;
   if (marksOf(p, support).length) p.gemsOwned[support] = true; else delete p.gemsOwned[support];
 }
+// Turns the mark of a suggested support on or off: a socket the guide has no support for. A support that counts by its name keeps the sockets of the guide.
+function flipIdea(p, build, skill, support) {
+  const key = socketKey(skill, support), on = !!((p.gemsIn || {})[key]), homes = [...new Set(build.phases.flatMap((ph) => (ph.gems || []).filter(([, sups]) => (sups || []).includes(support)).map(([s]) => s)))];
+  p.gemsIn = Object.assign({}, p.gemsIn, !marksOf(p, support).length && (p.gemsOwned || {})[support] ? Object.fromEntries(homes.map((s) => [socketKey(s, support), true])) : null);
+  if (on) delete p.gemsIn[key]; else p.gemsIn[key] = true;
+  p.gemsOwned = Object.assign({}, p.gemsOwned);
+  if (marksOf(p, support).length) p.gemsOwned[support] = true; else delete p.gemsOwned[support];
+}
 // The skills of the stage that have this support. Without one in this stage: those of the last stage before it, else of the first one after it.
 function homesOf(build, idx, support) {
   const at = build.phases.map((ph) => [...new Set((ph.gems || []).filter(([, sups]) => (sups || []).includes(support)).map(([s]) => s))]);
@@ -194,4 +202,4 @@ function dropGoneSupports(build) {
   return build;
 }
 
-module.exports = { dropGoneSupports, homesOf, placeSupport, setSockets, dropShieldSkills, marksOf, inSocket, flipSocket, clearSockets, unlistedJewels, furtherPlaces, setsOf, nodesOf, supportsOf, compare, gearOf, stageItems, setChange, mainSetOf, setsText, squireGear, bare, titleOf, runesOf };
+module.exports = { dropGoneSupports, homesOf, placeSupport, setSockets, dropShieldSkills, marksOf, inSocket, flipSocket, flipIdea, clearSockets, unlistedJewels, furtherPlaces, setsOf, nodesOf, supportsOf, compare, gearOf, stageItems, setChange, mainSetOf, setsText, squireGear, bare, titleOf, runesOf };

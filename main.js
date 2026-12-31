@@ -2070,7 +2070,7 @@ function playerView(i) {
   for (const [slot, worn] of Object.entries(p.equipped || {})) eq[slot] = gearPlan.listOf(worn).map((it) => it.name);
   return {
     charName: logName(p), nameSeen: !!(p.nameSeen || p.follow), level: p.level, view: p.view == null ? null : p.view, ticks: p.ticks, equipped: eq,
-    taken: [...taken], ascTaken: [...(tracker.asc[i] || [])], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemsIn: p.gemsIn || {}, socketsSeen: p.socketsSeen || {}, skillKeys: p.skillKeys || {}, gemLevels: p.gemLevels || {}, gemCopies: p.gemCopies || {},
+    taken: [...taken], ascTaken: [...(tracker.asc[i] || [])], ascIds: [...((tracker.ascIds || [])[i] || [])], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemsIn: p.gemsIn || {}, socketsSeen: p.socketsSeen || {}, skillKeys: p.skillKeys || {}, gemLevels: p.gemLevels || {}, gemCopies: p.gemCopies || {},
     pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), worn: wornView(i), sheet: p.sheet || null, supportCap: p.supportCap || null, attrNeed: p.attrNeed || {}, resExtra: p.resExtra || {},
     treePoints: p.treePoints ? buildSteps.openPoints(p.treePoints, taken.size, p.level) : null, resFix: resFix(i, true),
     ...(BUILDS[i] && setsOpen(i) && guideParts.mainSetOf(liveStage(i)) ? { setMove: guideParts.setsText(liveStage(i)) } : null) // the main weapons go to the other set

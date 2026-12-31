@@ -9,6 +9,7 @@
 const engine = require('../engine');
 const character = require('../character');
 const guideParts = require('../guideParts');
+const gemData = require('../gemData');
 const scanFit = require('../scanFit');
 const nextPiece = require('../nextPiece');
 
@@ -210,6 +211,8 @@ function makeActions(d) {
     // The place of a skill on the skill bar, 0 for no key. Another skill with that place gets the next free one.
     skillKey: saved((a, i, p) => { const n = +a.slot; p.skillKeys = Object.assign(Object.fromEntries(Object.entries(p.skillKeys || {}).filter(([s, k]) => s !== a.skill && (!n || +k !== n))), { [a.skill]: n }); }, (a, i) => /^(\d|1[0-3])$/.test(String(a.slot)) && BUILDS[i].phases.some((ph) => (ph.gems || []).some(([s]) => s === a.skill))),
     skillKeysReset: saved((a, i, p) => { delete p.skillKeys; }),
+    gemHeld: saved((a, i, p) => { p.gemsIn = Object.assign({}, p.gemsIn); flip(p.gemsIn, a.skill + '|' + a.name); }, (a, i) => BUILDS[i].phases.some((ph) => (ph.hosted || {})[a.name] === a.skill)),
+    gemIdea: saved((a, i, p) => guideParts.flipIdea(p, BUILDS[i], a.skill, a.name), (a, i) => !!gemData.supportOf(a.name) && BUILDS[i].phases.some((ph) => (ph.gems || []).some(([s]) => s === a.skill))),
     gemSocket: saved((a, i, p) => guideParts.flipSocket(p, BUILDS[i], a.skill, a.name), (a, i) => BUILDS[i].phases.some((ph) => (ph.gems || []).some(([s, sups]) => s === a.skill && (sups || []).includes(a.name)))),
     // The level of a skill gem as the user typed it. The gem counts as in hand. An empty field takes the typed level back to the one of
     // the last copy. A copied level is removed with its copy. A skill can stand among the supports of another one: a curse in Ezomyte Standard.

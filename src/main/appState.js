@@ -34,6 +34,7 @@ const { money } = require('../sellPrice');
 const buildDemand = require('../buildDemand');
 const gemData = require('../gemData');
 const guideParts = require('../guideParts');
+const ascPlan = require('../ascPlan');
 const skillUse = require('../skillUse');
 const { rowPlace } = require('../character');
 
@@ -450,6 +451,8 @@ function sections(ctx) {
     const used = (p.taken || []).length;
     return { size: used + route.steps.length, taken: used, used, ahead: '', next: [], nextIds: [], goals: [], refund: [], refundIds: [], off: [], offIds: [], links: [], unlinked: 0, unknown: 0, sets: [], notables: [], keystones: [], guideIds: [] };
   }
+  // The skill of an ascendancy notable with what goes in its sockets: { skill, holds: [name], supports: [name], ideas: [name] }, null for a skill the stage does not list.
+  const skillGems = (G, skills) => { const r = G.rows.find((x) => !x.inside && (skills || []).includes(x.skill)); return r ? { skill: r.skill, holds: r.holds.map((x) => x.name), supports: r.supports.map((x) => x.name), ideas: r.ideas.map((x) => x.name) } : null; };
   // The gear of the Squire with the names of its slots.
   const named = (g) => (!g ? null : !g.squire ? g : Object.assign({}, g, { squire: g.squire.map((x) => Object.assign({}, x, { label: x.slot === 'jewel' ? 'Jewel' : slotName(x.slot) })) }));
   // The passives of the weapon sets: { list: [{ set, size, taken, goals }], points }, null for a stage without them. points: the weapon set points from quests.
@@ -459,7 +462,7 @@ function sections(ctx) {
     if (!b) return { pid: i, none: true };
     const o = inputOf(i), p = o.player, live = ctx.phase(b, p.level), at = p.view == null ? live : Math.max(0, Math.min(b.phases.length - 1, p.view)), ph = b.phases[at];
     const route = at === live ? o.route : null, T = steps.treeOf(o, at) || treeOfRoute(p, route), attrs = steps.attrsOf(o), G = steps.gemsOf(o, at), W = p.worn || {};
-    const list = stepsFor(i), low = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, ''), asc = new Set((p.ascTaken || []).map(low)), had = (n) => asc.has(low(n)), done = (n) => had(n) || !!(p.ticks || {})['a:' + n];
+    const list = stepsFor(i), low = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, ''), asc = new Set((p.ascTaken || []).map(low)), had = (n) => asc.has(low(n)), A = ascPlan.planOf(o, at);
     return {
       pid: i, players: ctx.players() > 1 ? all.map((x, k) => ({ id: k, label: x.label + ', ' + x.className })) : null,
       title: b.title || '', cls: b.className + (b.ascendancy ? ', ' + b.ascendancy : ''), asc: b.ascendancy || '', className: b.className,
@@ -480,10 +483,10 @@ function sections(ctx) {
         points: (route && route.points) || null, used: T.used, size: T.size, taken: T.taken, route: route ? { next: route.next, steps: route.steps, refund: route.refund, nodes: route.nodes || [] } : null,
         sets: setsOf(T, o), link: route ? '' : steps.linkText(T), ahead: route ? '' : T.ahead, next: T.next, goals: route ? [] : T.goals.slice(0, 10), more: route ? 0 : Math.max(0, T.goals.length - 10),
         refund: route ? [] : T.refund, refundN: route ? 0 : T.refundIds.length, off: route ? route.off : T.off, offN: (route || T).offIds.length, notables: T.notables, keystones: T.keystones,
-        ids: route ? { taken: p.taken || [], next: [route.next.id], guide: T.guideIds.concat(route.steps.map((s) => s.id)), refund: route.refundIds, off: route.offIds, asc: p.ascTaken || [], sets: setIds(ph) }
-          : { taken: p.taken || [], next: T.nextIds, guide: T.guideIds, refund: T.refundIds, off: T.offIds, asc: p.ascTaken || [], sets: setIds(ph) },
-        asc: steps.ascOf(ctx.treeData, b, ph).map(({ name: n }) => ({ name: n, done: done(n), auto: had(n) })), tracking: !!p.tracking
-      } : null, treeError: ctx.treeData ? '' : 'The data of the passive tree was not read. Install the program again.'
+        ids: route ? { taken: p.taken || [], next: [route.next.id], guide: T.guideIds.concat(route.steps.map((s) => s.id)), refund: route.refundIds, off: route.offIds, asc: A ? A.takenIds : [], ascPlan: A ? A.order : [], ascNext: A && A.next ? A.next.ids : [], sets: setIds(ph) }
+          : { taken: p.taken || [], next: T.nextIds, guide: T.guideIds, refund: T.refundIds, off: T.offIds, asc: A ? A.takenIds : [], ascPlan: A ? A.order : [], ascNext: A && A.next ? A.next.ids : [], sets: setIds(ph) },
+        tracking: !!p.tracking
+      } : null, ascendancy: A ? Object.assign({}, A, { taken: A.taken.map((x) => Object.assign({}, x, { auto: had(x.name), gems: skillGems(G, x.skills) })), steps: A.steps.map((s) => Object.assign({}, s, { gems: skillGems(G, s.skills) })) }) : null, treeError: ctx.treeData ? '' : 'The data of the passive tree was not read. Install the program again.'
     };
   }
 

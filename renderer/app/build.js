@@ -1,9 +1,9 @@
 'use strict';
-// Build: the character against the guide. Sub pages: Character, Gear, Charms and flasks, Gems, How to play, Passive tree.
+// Build: the character against the guide. Sub pages: Character, Gear, Charms and flasks, Gems, How to play, Passive tree, Ascendancy.
 // The figures come from src/main/appState.js (build). The tree is drawn by renderer/treeDraw.js from data/tree.js.
 window.Pages.build = (() => {
   const K = window.Kit;
-  const SUBS = [['character', 'Character'], ['gear', 'Gear'], ['flasks', 'Charms and flasks'], ['gems', 'Gems'], ['play', 'How to play'], ['tree', 'Passive tree']];
+  const SUBS = [['character', 'Character'], ['gear', 'Gear'], ['flasks', 'Charms and flasks'], ['gems', 'Gems'], ['play', 'How to play'], ['tree', 'Passive tree'], ['asc', 'Ascendancy']];
   const ELE = [['fire', 'Fire'], ['cold', 'Cold'], ['lightning', 'Lightning'], ['chaos', 'Chaos']], ATTR = [['str', 'Str'], ['dex', 'Dex'], ['int', 'Int']];
   const LABEL = Object.fromEntries(ELE.concat(ATTR));
   const subOf = (ctx) => (SUBS.some(([k]) => k === ctx.ui.sub) ? ctx.ui.sub : 'character');
@@ -15,7 +15,8 @@ window.Pages.build = (() => {
     flasks: '<section id="bdCopied"></section><section id="bdFlasks"></section><section id="bdGuideFlasks"></section><div class="cols"><section id="bdCharms"></section><section id="bdSlots"></section></div>',
     gems: '<section id="bdPick"></section>GEMS<div class="cols even"><section id="bdNext"></section><section id="bdVendor"></section></div>',
     play: '<section id="bdKeys"></section><section id="bdUse"></section><section id="bdPlayNote"></section>',
-    tree: '<div class="cols tree"><div class="stage" id="bdMap"></div><div class="col side"><section id="bdNode"></section><section id="bdTree"></section><section id="bdAsc"></section></div></div>'
+    tree: '<div class="cols tree"><div class="stage" id="bdMap"></div><div class="col side"><section id="bdNode"></section><section id="bdTree"></section></div></div>',
+    asc: '<div class="cols tree"><div class="stage" id="bdMap"></div><div class="col side"><section id="bdNode"></section><section id="bdAsc"></section></div></div>'
   };
   const frame = (b, ctx) => (b.none ? '<section id="bdNone"></section>' : '<div class="subs"><div id="bdSubs" class="row"></div><div id="bdStage" class="row"></div></div><section id="bdFirst"></section>' + BODY[subOf(ctx)].replace('GEMS', gemParts(b)));
   // The gems to cut stand first while one is missing.
@@ -48,7 +49,7 @@ window.Pages.build = (() => {
     const at = b.steps.findIndex((s) => stepId(s) === ctx.ui.step), first = b.steps.findIndex((s) => s.kind === 'warn');
     return ctx.ui.step === '' ? -1 : at >= 0 ? at : first;
   }
-  const PLACE = { gear: 'Open Gear', flasks: 'Open Charms and flasks', gems: 'Open Gems', tree: 'Show on the tree' };
+  const PLACE = { gear: 'Open Gear', flasks: 'Open Charms and flasks', gems: 'Open Gems', tree: 'Show on the tree', asc: 'Open Ascendancy' };
   // short: the search, or the button to the place of the step. The list of steps has the others.
   function stepButtons(s, short) {
     const a = short && (s.trade || s.search || s.sub) ? null : s.act, own = a ? Object.fromEntries(Object.entries(a).filter(([k]) => !['type', 'label', 'off'].includes(k))) : null;
@@ -382,35 +383,41 @@ window.Pages.build = (() => {
   function gemSpot(o) {
     const title = o.name + (o.attr ? ', ' + COLOUR[o.attr] : '') + '. ' + (o.given ? (o.st === 'have' ? 'An item or the ascendancy gives it' : 'The ascendancy gives it later') : o.st === 'have' ? 'Placed. Press to take it out' : o.word + '. Press when it is placed');
     return '<li class="gem ' + (o.st === 'short' ? 'later short' : o.st) + (o.attr ? ' g-' + o.attr : '') + (o.big ? ' big' : '') + '">' + K.act(o.type, sign(o.name), o.values, { cls: 'disc', title, off: o.given, more: ' aria-label="' + K.esc(title) + '" aria-pressed="' + (o.st === 'have') + '"' }) +
-      (o.big ? '' : '<b>' + K.esc(o.name) + '</b>') + '<span>' + K.esc(o.given && o.st === 'have' ? 'given' : o.st === 'have' ? 'placed' : o.word) + '</span></li>';
+      (o.big ? '' : '<b>' + K.esc(o.name) + '</b>') + '<span>' + (o.held ? 'skill, ' : '') + K.esc(o.given && o.st === 'have' ? 'given' : o.st === 'have' ? 'placed' : o.word) + '</span></li>';
   }
+  // A skill that sits in another gem stands in the sockets of that gem. It has a box of its own when it has supports, or without the other gem on the page.
+  const boxed = (g, r) => !r.inside || r.supports.length > 0 || !g.rows.some((x) => x.skill === r.inside && !x.inside);
   const EMPTY = '<li class="gem shut" aria-hidden="true"><i class="disc"></i></li>';
+  // The state of a gem in a socket: placed, from a later level, short of an attribute or Spirit, to buy or find, to cut.
+  const stateOf = (g, s) => ({ st: s.have ? 'have' : s.later ? 'later' : lacking(s) ? 'short' : g.special.includes(s.name) ? 'other' : 'cut' });
   // An attribute or Spirit is missing for a gem that is not placed.
   const lacking = (x) => !!x.fit && x.fit.state === 'no', needWord = (f) => (f.key ? COLOUR[f.key] + ' ' + f.need + ' needed' : (f.lacks || []).length ? f.lacks.map((l) => (COLOUR[l.key] || FULL[l.key]) + ' ' + l.need + ' needed').join(', ') : 'waits');
   // Where a skill stands on the page: now (something to place), done, short (every open gem of it waits for an attribute or Spirit), or later (its level is not reached).
   function placeOf(g, r) {
     if (r.locked && !r.have && !g.special.includes(r.skill)) return 'later';
-    const open = (!r.have && (!g.special.includes(r.skill) || lacking(r)) ? [r] : []).concat(r.supports.filter((s) => !s.have && !s.later));
+    const open = (!r.have && (!g.special.includes(r.skill) || lacking(r)) ? [r] : []).concat((r.holds || []).concat(r.supports).filter((s) => !s.have && !s.later));
     return !open.length ? 'done' : open.every(lacking) ? 'short' : 'now';
   }
   function skillBox(b, r) {
     const g = b.gems, other = g.special.includes(r.skill), st = r.have || (other && !lacking(r)) ? 'have' : r.locked ? 'later' : lacking(r) ? 'short' : 'cut', level = r.own && r.own.level;
-    const sups = r.supports.map((s) => ({ s, st: s.have ? 'have' : s.later ? 'later' : lacking(s) ? 'short' : g.special.includes(s.name) ? 'other' : 'cut' })), todo = sups.filter((x) => x.st === 'cut' || x.st === 'other').length + (st === 'cut' ? 1 : 0), stop = sups.filter((x) => x.st === 'short').length + (st === 'short' ? 1 : 0), why = [...new Set((st === 'short' ? [waits(r.fit)] : []).concat(sups.filter((x) => x.st === 'short').map((x) => waits(x.s.fit.key ? { lacks: [x.s.fit] } : x.s.fit))))].filter(Boolean);
     const word = (x) => (x.st === 'short' ? needWord(x.s.fit) : x.st === 'later' ? 'from level ' + x.s.later : x.st === 'other' ? 'buy or find' : 'cut, level ' + (x.s.cut || 1) + '+');
+    const held = (r.holds || []).map((s) => ({ s, held: true })), sups = held.concat(r.supports.map((s) => ({ s }))).map((x) => Object.assign(x, stateOf(g, x.s))), ideas = (r.ideas || []).slice(0, Math.max(0, SOCKETS - sups.length)), open = ideas.filter((x) => !x.have);
+    const todo = sups.filter((x) => x.st === 'cut' || x.st === 'other').length + (st === 'cut' ? 1 : 0), stop = sups.filter((x) => x.st === 'short').length + (st === 'short' ? 1 : 0), why = [...new Set((st === 'short' ? [waits(r.fit)] : []).concat(sups.filter((x) => x.st === 'short').map((x) => (x.held ? x.s.name + ': ' : '') + waits(x.s.fit.key ? { lacks: [x.s.fit] } : x.s.fit))))].filter(Boolean);
     const tag = [r.inside ? 'in ' + r.inside : '', r.set, other ? 'no gem: item or ascendancy' : '', r.tag === 'opt' ? 'variant' : r.tag === 'swap' ? 'replaced' : ''].filter(Boolean).join(', ');
     const state = level ? 'Level ' + level : st === 'later' ? 'From level ' + r.level : !other && (st === 'cut' || st === 'short') ? (r.from || 'Uncut gem') + ', level ' + (r.cut || 1) + (r.fit && r.fit.top > 0 && r.fit.top < g.top ? ' to ' + r.fit.top : ' or higher') : '';
     return '<section class="skill' + (todo || stop ? '' : ' full') + '"><header><h3>' + K.esc(r.skill) + '</h3>' + (tag ? K.dim(tag) : '') + '<span class="grow"></span>' + (state ? '<span class="dim">' + K.esc(state) + '</span>' : '') + '<span class="' + (todo || stop ? 'warn' : 'good') + '">' + (todo ? todo + ' to place' : stop ? stop + (stop === 1 ? ' waits' : ' wait') : st === 'later' ? '' : 'Complete') + '</span></header>' +
-      '<ul class="sockets">' + gemSpot({ big: true, name: r.skill, attr: r.attr, st, word: other && st === 'have' ? 'given' : st === 'later' ? 'later' : st === 'short' ? needWord(r.fit) : 'cut', given: other, type: 'gemOwned', values: { name: r.skill } }) + sups.map((x) => gemSpot({ name: x.s.name, attr: x.s.attr, st: x.st, word: word(x), type: 'gemSocket', values: { skill: r.skill, name: x.s.name } })).join('') +
-      EMPTY.repeat(r.inside && !sups.length ? 0 : Math.max(0, SOCKETS - sups.length)) + '</ul>' + why.map((t) => K.line(t, 'warn')).join('') + ((r.other || []).length ? K.line('Seen in a socket: ' + r.other.map((n) => (n.length ? n[0].replace(/ [IVX]+$/, '') : 'a support that was not recognized')).join(', ') + '. The guide lists other supports for this skill.', 'warn') : '') + (r.gone || []).map((n) => K.line('The guide lists ' + n + ' here. The game no longer gives this gem, so the socket is free.')).join('') + (r.step ? K.line('Next: ' + r.step, 'good') : '') + '</section>';
+      '<ul class="sockets">' + gemSpot({ big: true, name: r.skill, attr: r.attr, st, word: other && st === 'have' ? 'given' : st === 'later' ? 'later' : st === 'short' ? needWord(r.fit) : 'cut', given: other, type: 'gemOwned', values: { name: r.skill } }) + sups.map((x) => gemSpot(x.held ? { name: x.s.name, attr: x.s.attr, st: x.st, held: true, word: word(x), type: x.s.second ? 'gemHeld' : 'gemOwned', values: x.s.second ? { skill: r.skill, name: x.s.name } : { name: x.s.name } } : { name: x.s.name, attr: x.s.attr, st: x.st, word: word(x), type: 'gemSocket', values: { skill: r.skill, name: x.s.name } })).join('') +
+      ideas.map((x) => gemSpot({ name: x.name, attr: x.attr, st: x.have ? 'have' : 'idea', word: 'suggested', type: 'gemIdea', values: { skill: r.skill, name: x.name } })).join('') +
+      EMPTY.repeat(r.inside && !sups.length ? 0 : Math.max(0, SOCKETS - sups.length - ideas.length)) + '</ul>' + (held.length ? K.line('Put the skill gem' + (held.length === 1 ? '' : 's') + ' ' + held.map((x) => x.s.name).join(' and ') + ' in the sockets of ' + r.skill + '.' + held.filter((x) => x.s.second).map((x) => ' ' + x.s.name + ' has a gem of its own too, so it takes two gems.').join('')) : '') + open.map((x) => K.line('Suggested: ' + x.name + ', cut from level ' + x.cut + ' or higher. ' + x.why + '.', 'dim')).join('') + why.map((t) => K.line(t, 'warn')).join('') + ((r.other || []).length ? K.line('Seen in a socket: ' + r.other.map((n) => (n.length ? n[0].replace(/ [IVX]+$/, '') : 'a support that was not recognized')).join(', ') + '. The guide lists other supports for this skill.', 'warn') : '') + (r.gone || []).map((n) => K.line('The guide lists ' + n + ' here. The game no longer gives this gem, so the socket is free.')).join('') + (r.step ? K.line('Next: ' + r.step, 'good') : '') + '</section>';
   }
   function gems(b, ctx) {
     const g = b.gems, typed = g.rows.filter((r) => !g.special.includes(r.skill)), main = g.main && g.rows.find((r) => r.skill === g.main && !(r.own && r.own.level)); // main: the main skill with no known level
     const cap = Object.entries(g.capacity || {}).filter(([, c]) => c.need), few = cap.filter(([, c]) => (c.have != null ? c.have : c.high != null ? c.high : Infinity) < c.need), open = cap.some(([, c]) => c.have == null && c.high != null);
-    const boxes = (rows) => '<div class="skills">' + rows.map((r) => skillBox(b, r)).join('') + '</div>', [now, done, wait, short] = ['now', 'done', 'later', 'short'].map((k) => g.rows.filter((r) => placeOf(g, r) === k));
+    const boxes = (rows) => '<div class="skills">' + rows.map((r) => skillBox(b, r)).join('') + '</div>', shown = g.rows.filter((r) => boxed(g, r)), [now, done, wait, short] = ['now', 'done', 'later', 'short'].map((k) => shown.filter((r) => placeOf(g, r) === k));
     return K.head('Skills', K.dim(g.have + ' of ' + g.need + ' gems in hand') + g.options.map((o) => K.toggle('variant', o.label, o.on, { key: o.key })).join('')) +
       (g.missing.length ? scan(b, '', 'Open the skills panel in the game, then press') : '') +
       (cap.length ? '<p>' + K.dim('Support gem capacity needed:') + ' ' + cap.map(([k, c]) => '<span class="cap g-' + k + (few.some(([x]) => x === k) ? ' warn' : '') + '">' + COLOUR[k] + ' ' + c.need + (c.have != null ? ', there ' + c.have : c.high != null ? ', there ' + c.low + ' to ' + c.high : '') + '</span>').join(' ') + (few.length || open ? ' ' + K.dim('5 points of an attribute give 1.' + (open ? ' The totals are not known: scan the character panel.' : '')) : '') + '</p>' : '') +
-      '<ul class="key"><li class="g-have">Placed</li><li class="g-cut">Still to place</li>' + (g.rows.some((r) => lacking(r) || r.supports.some(lacking)) ? '<li class="g-short">Not usable yet</li>' : '') + '<li>' + K.dim('Press a socket to mark it.') + '</li></ul>' +
+      '<ul class="key"><li class="g-have">Placed</li><li class="g-cut">Still to place</li>' + (g.rows.some((r) => lacking(r) || r.supports.some(lacking)) ? '<li class="g-short">Not usable yet</li>' : '') + (g.rows.some((r) => (r.ideas || []).some((x) => !x.have)) ? '<li class="g-idea">Suggested, not in this stage of the guide</li>' : '') + '<li>' + K.dim('Press a socket to mark it.') + '</li></ul>' +
       (now.length ? '<h3>To do now (' + now.length + ')</h3>' + boxes(now) : '') + (short.length ? '<h3>Not usable yet (' + short.length + ')</h3>' + boxes(short) : '') + (done.length ? '<h3>Done (' + done.length + ')</h3>' + boxes(done) : '') +
       (wait.length ? K.fold('laterSkills', 'From a later level (' + wait.length + '): ' + wait.map((r) => r.skill + (r.level ? ' at ' + r.level : '')).join(', '), boxes(wait), ctx.open) : '') + g.notes.map((n) => K.line(n, 'dim')).join('') +
       K.fold('levels', 'Gem levels (' + typed.length + ')', K.table([['Skill'], ['Gem level'], ['Level from', 'dim']], typed.map((r) => ({ cells: [K.esc(r.skill) + (r.inside ? ' <span class="dim">in ' + K.esc(r.inside) + '</span>' : '')].concat(levelCells(g, r, ctx)) }))) + K.line('The gem level sets the attributes a gem needs.' + (main ? ' ' + g.main + ' counts at level ' + g.top + ' until its level is known.' : ''), 'dim'), ctx.open);
@@ -470,8 +477,21 @@ window.Pages.build = (() => {
       (big.length ? K.fold('taken', [[t.notables, 'notable'], [t.keystones, 'keystone']].filter(([l]) => l.length).map(([l, word]) => K.count(l.length, word)).join(', ') + ' taken', K.list(big), ctx.open) : '') +
       '<ul class="key"><li class="k-next">Next</li><li class="k-plan">Planned</li><li class="k-off">Not in the guide</li><li class="k-refund">Refund</li></ul>';
   }
-  const asc = (b) => (b.tree && b.tree.asc.length ? K.head('Ascendancy', K.dim(b.tree.asc.filter((x) => x.done).length + ' of ' + b.tree.asc.length)) + '<ul class="lines">' + b.tree.asc.map((x) => '<li>' +
-    K.act('tick', x.done ? 'Taken' : 'Take', { kind: 'a', name: x.name }, { off: x.auto, more: ' aria-pressed="' + x.done + '"', title: x.auto ? 'Read from the game log' : '' }) + '<span class="grow">' + K.esc(x.name) + '</span></li>').join('') + '</ul>' : '');
+  // The ascendancy of the guide: the points in their order, the trial that gives them, and what goes in the sockets of a skill they give.
+  function asc(b) {
+    const a = b.ascendancy;
+    if (!a) return K.head('Ascendancy') + K.line(b.asc ? 'The tree data has no ascendancy ' + b.asc + '.' : 'The guide names no ascendancy.', 'dim');
+    const points = (s) => (!s.cost ? 'no point' : s.points[0] === s.points[1] ? 'point ' + s.points[0] : 'points ' + s.points[0] + ' and ' + s.points[1]), show = (id) => K.use('goal', 'Show', { id });
+    const skill = (x) => (!(x.skills || []).length ? '' : x.gems ? K.line('Skill: ' + x.gems.skill + '. ' + ([[x.gems.holds, 'Skill gems in it'], [x.gems.supports, 'Supports'], [x.gems.ideas, 'Suggested supports']].filter(([l]) => l.length).map(([l, t]) => t + ': ' + l.join(', ') + '.').join(' ') || 'No support gem is known for it.')) + K.row(K.use('sub', 'Open Gems', { sub: 'gems' })) : K.line('Skill: ' + x.skills.join(' or ') + '. This stage of the guide does not list it.', 'dim'));
+    const one = (s, first) => '<li class="step"><div class="row"><span class="grow"><b>' + K.esc(s.name) + '</b> ' + K.dim(points(s)) + '</span>' + show(s.id) + (first ? K.act('tick', 'Taken', { kind: 'a', name: s.name }, { title: 'For a point the game log does not show' }) : '') + '</div>' + (s.small.length ? K.line('First: ' + s.small.join(', '), 'dim') : '') +
+      (first ? K.list(s.lines) : '') + (s.cost ? K.line(s.trial.text + ', from area level ' + s.trial.level + '.', 'dim') : '') + (s.choose ? K.line('Choose the skill ' + s.choose + '.') : '') + (first && s.gems ? skill(s) : s.choose ? '' : s.skills.length ? K.line('Gives the skill ' + s.skills.join(' or ') + '.', 'dim') : '') + '</li>';
+    const plan = a.steps, next = a.next, later = plan.filter((s, i) => i !== plan.findIndex((x) => !x.refund)), row = (s) => (s.refund ? '<li class="step">' + K.line('At level ' + s.level + ', stage ' + s.stage + ': refund ' + s.refund.join(', ') + '.', 'warn') + '</li>' : one(s, false));
+    return K.head('Ascendancy: ' + a.name, K.dim(a.used + ' of ' + a.most + ' points used')) + (a.tracked ? '' : K.line('The game log has no ascendancy points for this character yet. Press Taken for the ones you have.', 'dim')) +
+      (a.off.length ? '<h3 class="off">Not in the guide</h3>' + K.line('Refund: ' + a.off.map((x) => x.name).join(', ') + '.', 'warn') : '') +
+      (next ? '<h3>Next' + (a.from ? ' ' + K.dim('from stage ' + a.from) : '') + '</h3><ul class="plain">' + one(next, true) + '</ul>' : K.line('Every point of the guide is taken.', 'good')) +
+      (a.taken.length ? '<h3>Taken</h3><ul class="plain">' + a.taken.map((x) => '<li class="step"><div class="row"><span class="grow"><b>' + K.esc(x.name) + '</b></span>' + show(x.id) + (x.auto ? '' : K.act('tick', 'Not taken', { kind: 'a', name: x.name })) + '</div>' + skill(x) + '</li>').join('') + '</ul>' : '') +
+      (later.length ? '<h3>After that</h3><ul class="plain">' + later.map(row).join('') + '</ul>' : '');
+  }
 
   // TreeDraw is a constant of renderer/treeDraw.js.
   // Draws the tree again when the taken or planned points changed.
@@ -487,26 +507,26 @@ window.Pages.build = (() => {
     }
     const fresh = map.canvas.parentNode !== box;
     if (fresh) { box.textContent = ''; box.appendChild(map.canvas); }
-    const order = b.tree.route ? b.tree.route.steps.map((s) => s.id) : b.tree.ids.next, key = JSON.stringify([b.className, b.asc, b.tree.ids, order]), first = !map.key || fresh;
+    const order = b.tree.route ? b.tree.route.steps.map((s) => s.id) : b.tree.ids.next, onAsc = subOf(ctx) === 'asc', key = JSON.stringify([b.className, b.asc, b.tree.ids, order, onAsc]), first = !map.key || fresh;
     if (key !== map.key) {
-      const I = b.tree.ids, has = (l) => new Set(l.map(String)), taken = has(I.taken.concat(I.asc)), soon = has(I.next), plan = has(I.guide), refund = has(I.refund), off = has(I.off), place = new Map(order.map((id, i) => [String(id), i + 1])); // the number of a node: its place in the plan. A guide node without a place has none
+      const I = b.tree.ids, ascAt = new Map(I.ascPlan.map((id, i) => [String(id), i + 1])), has = (l) => new Set(l.map(String)), taken = has(I.taken.concat(I.asc)), soon = has(I.next.concat(I.ascNext)), plan = has(I.guide.concat(I.ascPlan)), refund = has(I.refund), off = has(I.off), place = new Map(order.map((id, i) => [String(id), i + 1])); // the number of a node: its place in the plan. A guide node without a place has none
       const trees = D.fromData(T, { cls: b.className, asc: b.asc });
       for (const t of trees) for (const n of t.nodes) {
         if (taken.has(n.id)) n.t = 1;
-        const at = place.get(String(n.id));
+        const mine = (t.key === 'ascendancy') === onAsc, at = mine ? (onAsc ? ascAt : place).get(String(n.id)) : 0; // each page numbers its own tree
         if (at || plan.has(n.id)) { n.p = at || 900; n.plain = !at; }
-        if (soon.has(n.id)) n.st = 'next'; else if (off.has(n.id)) n.st = 'off';
+        if (mine && soon.has(n.id)) n.st = 'next'; else if (off.has(n.id)) n.st = 'off';
         if (refund.has(n.id)) n.rf = 1;
       }
       map.view.set(D.scene(trees, { cls: b.asc || b.className }));
       map.key = key;
     }
-    const next = b.tree.ids.next[0], go = ctx.ui.go; // go: the button of a step opened the tree
+    const next = subOf(ctx) === 'asc' ? b.tree.ids.ascNext[0] : b.tree.ids.next[0], go = ctx.ui.go; // go: the button of a step opened the tree
     ctx.ui.go = '';
-    if (first && go && next != null && map.view.scene.byId.get(String(next))) show(next, ctx); else if (first) fit();
+    if (first && go && next != null && map.view.scene.byId.get(String(next))) show(next, ctx); else if (first) fit(subOf(ctx));
   }
-  const ofBuild = () => map.view.scene.nodes.filter((n) => n.t || n.n.p);
-  function fit() { const list = ofBuild(); map.view.fit(list.length ? list : map.view.scene.nodes, 120, 0.5); }
+  const ofBuild = () => map.view.scene.nodes.filter((n) => !n.asc && (n.t || n.n.p)), ofAsc = () => map.view.scene.nodes.filter((n) => n.asc);
+  function fit(sub) { const own = sub === 'asc' ? ofAsc() : [], list = own.length ? own : ofBuild(); map.view.fit(list.length ? list : map.view.scene.nodes, own.length ? 90 : 120, own.length ? 1.2 : 0.5); }
   function show(id, ctx) { if (!map || !map.view.scene || !map.view.scene.byId.get(String(id))) return; map.view.sel = String(id); map.view.focus(String(id)); ctx.ui.node = String(id); ctx.redraw(); }
 
   function parts(b, ctx) {
@@ -517,7 +537,8 @@ window.Pages.build = (() => {
     if (s === 'flasks') return Object.assign(top, { bdCopied: copied(b, ctx), bdFlasks: flasks(b, ctx), bdGuideFlasks: guideFlasks(b), bdCharms: charms(b, ctx), bdSlots: slots(b, ctx) });
     if (s === 'play') return Object.assign(top, { bdKeys: keysPart(b, ctx), bdUse: usePart(b, ctx), bdPlayNote: b.note || b.tips.length ? K.head('Guide note') + K.line(b.note, 'note') + K.list(b.tips) : '' });
     if (s === 'gems') return Object.assign(top, { bdPick: pick(b), bdMissing: missing(b, ctx), bdGems: gems(b, ctx), bdNext: next(b, ctx), bdVendor: vendor(b) });
-    if (s === 'tree') return Object.assign(top, { bdNode: node(b, ctx), bdTree: tree(b, ctx), bdAsc: asc(b) });
+    if (s === 'tree') return Object.assign(top, { bdNode: node(b, ctx), bdTree: tree(b, ctx) });
+    if (s === 'asc') return Object.assign(top, { bdNode: node(b, ctx), bdAsc: asc(b) });
     return Object.assign(top, { bdSteps: steps(b, ctx), bdTotals: totals(b, ctx), bdChecks: checklist(b, ctx), bdNote: note(b, ctx), bdSession: session(b, ctx) });
   }
   const does = {

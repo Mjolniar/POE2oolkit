@@ -30,6 +30,8 @@ const gemData = require('./gemData');
 const { rowPlace } = require('./character');
 const ledger = require('./ledger');
 const canUse = require('./canUse');
+const ascPlan = require('./ascPlan');
+const supportPick = require('./supportPick');
 const { questRows, CAMPAIGN_LEVEL } = ledger;
 const routeCheck = require('./routeCheck');
 
@@ -319,6 +321,7 @@ const kindOf = (u, as) => (!u ? as : ['special', 'support', 'spirit'].find((k) =
 //   capacity  { str, dex, int: { need, have } }: the support gems of each colour, and how many the attributes allow (5 points each). have null: not known
 //   into    the skills a gem to cut goes in
 //   own     the gem in hand: { level, quality, from: 'copy' or 'typed', at }, or null. level and quality are null when not known
+//   holds   the skill gems that sit in this one: [{ name, attr, second, have, cut, later, fit }]. ideas: supports for sockets the stage leaves empty (src/supportPick.js)
 // fit, state, lacks: what the character can use now (src/canUse.js), in the current stage. A gem with state 'no' waits for an attribute or for Spirit.
 function gemsOf(o, at) {
   const { build: b, player: p } = o, idx = stageOf(o, at), ph = b.phases[idx], prev = engine.stageBeside(b, idx, -1);
@@ -381,6 +384,13 @@ function gemsOf(o, at) {
     const plan = canUse.supportPlan(H, rows.map((r) => ({ skill: r.skill, have: r.have, main: r.skill === main, gate: r.fit && r.fit.state !== 'yes' ? r.fit : null, supports: r.supports })));
     rows.forEach((r, i) => r.supports.forEach((s, j) => { const x = plan.get(i + '|' + j); if (x) s.fit = x; }));
   }
+  const placed = (skill, name) => !!(p.gemsIn || {})[skill + '|' + name], ideas = supportPick.ideasOf({ build: b, idx, level: idx === stageOf(o) ? lv : Math.max(ph.min || 1, 1), rows, H, marked: placed });
+  // second: the skill has a gem with supports of its own too, so the one in this gem is another gem with a mark of its own.
+  const canUseSecond = (x) => (H && !(info[x.skill] || {}).special ? canUse.skillCheck(H, { name: x.skill, level: x.cut || 1 }) : null);
+  rows.forEach((r, i) => {
+    r.ideas = ideas.get(i) || [];
+    r.holds = r.inside ? [] : rows.filter((x) => x.inside === r.skill && x !== r).map((x) => { const second = rows.some((y) => y.skill === x.skill && !y.inside); return { name: x.skill, attr: x.attr, second, have: second ? placed(r.skill, x.skill) : x.have, cut: x.cut, later: x.locked ? x.level : 0, fit: second && x.have ? canUseSecond(x) : x.fit || null }; });
+  });
   // The state of a support gem in a skill of this stage.
   const fitIn = (skill, name) => { for (const r of rows) { const s = r.skill === skill && r.supports.find((x) => x.name === name); if (s && s.fit) return s.fit; } return null; };
   const seen = new Set(), groups = { skill: [], spirit: [], support: [], special: [] };
@@ -416,11 +426,14 @@ function gemsOf(o, at) {
     usable: missing.filter((g) => !g.later && g.state !== 'no').map((g) => g.name)
   };
 }
-// A skill that no uncut gem gives: { state, via } while the character does not have it, else null. An ascendancy skill waits for the first ascendancy points.
+// A skill that no uncut gem gives: { state, via } while the character does not have it, else null. An ascendancy skill waits for the notable that grants it.
 // The skill of an item is 'maybe' while no saved item has it: the saved gear can be older than the worn one.
 function sourceOf(o, H, skill) {
   const k = gemData.skillOf(skill) || {}, p = o.player;
-  if (k.from === 'passive tree' && (k.ascendancy || []).length) return (p.taken || []).length && !(p.ascTaken || []).length ? { state: 'no', via: skill + ': it comes from the ascendancy' } : null;
+  if (k.from === 'passive tree' && (k.ascendancy || []).length) {
+    const from = ascPlan.granterOf(o.tree, o.build.ascendancy, skill);
+    return !(p.taken || []).length || (from ? ascPlan.hasSkill(o, skill) : (p.ascTaken || []).length) ? null : { state: 'no', via: skill + ': ' + (from ? from.name + ' of the ascendancy gives it' : 'it comes from the ascendancy') };
+  }
   return k.from === 'item' && H.C && Object.keys(H.C.equipped || {}).length && !ledger.isGranted(H.C, skill) ? { state: 'maybe', via: 'No saved item grants ' + skill } : null;
 }
 // True when the saved worn items are not the ones the character wears: an old copy, or the last scan found figures that they do not give.
@@ -560,7 +573,7 @@ function endgame(o) {
     auto('Chaos resistance at 0% or more', R && R.chaos >= 0, R ? 'Chaos ' + R.chaos + '%' : 'No figures yet'),
     auto('Last stage of the guide', !engine.stageBeside(o.build, stageOf(o)) || (!!o.build.phases[stageOf(o)].older && !engine.stageBeside(o.build, o.build.phases.indexOf(engine.stageBeside(o.build, stageOf(o))))), 'Stage: ' + o.build.phases[stageOf(o)].name),
     auto('Worn items at 70% of the guide or more', rows.length && !under.length, !rows.length ? 'No worn item saved' : 'Open: ' + [[under.filter((g) => !g.empty), ''], [under.filter((g) => g.empty), ' (not saved)']].filter(([l]) => l.length).map(([l, why]) => l.map((g) => g.label).join(', ') + why).join(', '), 'Upgrade'),
-    hand('trials', 'Third and fourth ascendancy trial, 8 points'),
+    Object.assign(hand('trials', 'Third and fourth ascendancy trial, 8 points'), (ascPlan.planOf(o, stageOf(o)) || {}).used >= ascPlan.MOST ? { key: '', act: '', done: true } : null),
     hand('atlas', 'Atlas passive points spent'),
     hand('t5', 'Waystones tier 1 to 5'),
     hand('t10', 'Waystones tier 6 to 10'),
@@ -608,6 +621,7 @@ function useText(g) {
 // The gold for a refund: the figure of the character level, or of the nearest level under it.
 const goldText = (gold, level) => { const at = Object.keys(gold || {}).map(Number).filter((l) => l <= level).pop(); return at ? gold[at].toLocaleString('en-US') + ' gold' + (at < level ? ' at level ' + at : '') : 'gold not measured'; };
 // In the campaign the gems, the passives and the quests come before a search on the trade site. The gem of the main skill comes first.
+const pointText = (s) => (s.points[0] === s.points[1] ? 'Point ' + s.points[0] : 'Points ' + s.points[0] + ' and ' + s.points[1]);
 const EARLY = { main: 74, resistance: 49, upgrade: 48, save: 47, piece: 46 };
 function stepsOf(o) {
   const { build: b, player: p } = o, now = o.now || Date.now(), idx = stageOf(o), ph = b.phases[idx], early = p.level < ENDGAME;
@@ -697,6 +711,11 @@ function stepsOf(o) {
     add(70, 'Passive', !F1 ? T.next.slice(0, 3).join(', ') : F1.points === 1 ? F1.name + (F1.moved ? ' as a main passive' : '') : F1.name + (F1.moved ? ' as a main passive' : '') + ', 1 of ' + F1.points + ' points to ' + F1.goal, { note, sub: 'tree' });
   }
   else if (T && T.goals.length) add(70, 'Passive', T.goals[0].name, { note: T.goals[0].points == null ? '' : count(T.goals[0].points, 'point') + ' away', sub: 'tree' });
+  // The ascendancy: the next points when their trial is open at this level, and points the stage of the guide does not have.
+  const Y = other.length || !(p.taken || []).length ? null : ascPlan.planOf(o, idx), a1 = Y && Y.next, due = a1 && Y.steps[0] === a1 && a1.level <= p.level;
+  if (due) add(early ? 73 : 69, 'Ascendancy', 'Take ' + a1.name, { sub: 'asc', act: { type: 'tick', kind: 'a', name: a1.name, label: 'Taken' }, hint: 'For a point the game log does not show',
+    note: line(a1.choose ? 'Choose the skill ' + a1.choose : a1.skills.length === 1 && 'Gives the skill ' + a1.skills[0], a1.small.length && 'First ' + a1.small.join(', '), a1.cost ? pointText(a1) + ': ' + a1.trial.text + ', from area level ' + a1.trial.level : 'Costs no point', Y.from && 'From stage ' + Y.from) });
+  if (Y && Y.off.length) add(46, 'Ascendancy', 'Refund ' + Y.off.map((x) => x.name).join(', '), { note: 'The guide has other ascendancy points', sub: 'asc' });
   // blocked: an attribute is short for it, so it comes after the steps that can be done. A rune that repairs a resistance comes before a new piece.
   for (const g of openGoals(o)) {
     if (rune === g && (gone.length || rows.some((r) => r.gives && r.slot === g.slot && Object.keys(r.gives).some(named)))) continue; // its figures need every piece and the scan
@@ -721,6 +740,12 @@ function stepsOf(o) {
   const G = gemsOf(o, idx), main = early ? ledger.mainSkill(b, ph) : '', own = main ? [main].concat(...((gemSpots(ph).get(main) || []).map((x) => x.sups))) : [], open1 = G.missing.filter((g) => !g.later), can = open1.filter((g) => g.state !== 'no'), held = open1.filter((g) => g.state === 'no'), sure = (g) => g.state !== 'maybe', mine = (g) => own.includes(g.name);
   const cut = can.find((g) => mine(g) && g.name === main) || can.find((g) => mine(g) && sure(g)) || can.find(mine) || can.find(sure) || can[0], into = cut ? cut.ready || cut.into || [] : [];
   if (cut && !other.length) add(own.includes(cut.name) ? EARLY.main : 60, cut.type || 'Gem', 'Cut ' + cut.name + (into.length ? ' for ' + into[0] + (into.length > 1 ? ' and ' + (into.length - 1) + ' more' : '') : '') + ' (' + [(cut.type || '').toLowerCase(), cut.level && 'level ' + cut.level].filter(Boolean).join(', ') + ')', { note: line(cut.from + (cut.level ? ', level ' + cut.level + (cut.top > 0 && cut.top < ledger.maxGemLevel(p.level) ? ' to ' + cut.top : ' or higher') : ''), into.length && 'Put ' + (into.length > 1 ? 'one in each: ' : 'it in ') + into.join(', '), useText(cut)), sub: 'gems' });
+  // A skill that has a gem of its own and sits in another gem too needs two gems.
+  const twin = other.length ? null : G.rows.filter((r) => r.have || G.special.includes(r.skill) && !(r.fit && r.fit.state === 'no')).flatMap((r) => r.holds.filter((h) => h.second && !h.have && !h.later && !(h.fit && h.fit.state === 'no') && G.rows.some((x) => x.skill === h.name && x.have)).map((h) => ({ r, h })))[0];
+  if (twin) add(cut ? 59 : 60, 'Skill gem', 'Cut a second ' + twin.h.name + ' for ' + twin.r.skill + ' (skill gem, level ' + (twin.h.cut || 1) + ')', { note: 'Uncut Skill Gem, level ' + (twin.h.cut || 1) + ' or higher. The first one keeps its own supports', sub: 'gems' });
+  // A support for a socket the guide leaves empty. It comes after the gems of the guide. The skill of the ascendancy first.
+  const spare = other.length || cut ? [] : G.rows.filter((r) => r.have || G.special.includes(r.skill)).flatMap((r) => r.ideas.filter((x) => !x.have && (!x.fit || x.fit.state === 'yes')).map((x) => ({ r, x }))), idea = spare.find((e) => (gemData.skillOf(e.r.skill) || {}).from === 'passive tree') || spare[0];
+  if (idea) add(44, 'Support gem', 'Cut ' + idea.x.name + ' for ' + idea.r.skill + ' (support gem, level ' + idea.x.cut + ')', { note: line('Suggestion for an empty socket', idea.x.why), sub: 'gems' });
   // The first gem that waits. The Attributes step has the figure of the whole stage.
   const stop = held.find(mine) || held[0];
   if (stop && !other.length) add(45, 'Gem', 'Not yet: ' + stop.name + ((stop.held || []).length ? ' for ' + stop.held[0] : '') + (held.length > 1 ? ' and ' + count(held.length - 1, 'more gem') : ''), { note: stop.via && !(stop.lacks || []).length ? stop.via : line(canUse.lackText(stop.lacks), ...(stop.lacks || []).map(canUse.wayText)), sub: 'gems' });
