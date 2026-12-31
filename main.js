@@ -59,6 +59,8 @@ const fs = require('fs');
 const filterGen = require('./src/filterGen');
 const treeMaps = require('./src/treeMaps');
 const questWalk = require('./src/questWalk');
+const panelWho = require('./src/panelWho');
+const screenRead = require('./src/screenRead');
 const treeOptimize = require('./src/treeOptimize');
 const ledger = require('./src/ledger');
 const scanFit = require('./src/scanFit');
@@ -2933,8 +2935,38 @@ const { bindAndLevel, listen } = makeLogEvents({
     onePlays.read();
     if (onePlays.now() >= 0) readBothFromLog();
     BUILDS.forEach((_, i) => fillAscIds(i));
+    try { takeBackPanels(); } catch (e) { exitLog('scans of another character not taken back ' + ((e && e.stack) || e)); }
   }
 });
+// Scans that an earlier version saved for the wrong one of two characters (src/panelWho.js). Once: the panel figures of that time are those of the
+// last panel of the right character again, and each piece of gear saved in that time goes back to the one before.
+function takeBackPanels() {
+  if (state.panelsChecked) return;
+  state.panelsChecked = 1;
+  if (BUILDS.length < 2) return;
+  const read = (name) => { try { return fs.readFileSync(path.join(captureDir(), name), 'utf8'); } catch (_) { return ''; } }, scans = read('scans.log');
+  // The figures of a panel in the log, for the player it belongs to.
+  const again = (i, scan) => {
+    const p = state.players[i], sheet = screenRead.readCharSheet(scan.text), at = (p.sheet || {}).at;
+    if (sheet) scanSheet(i, sheet, screenRead.readHud(scan.text, { level: p.level }));
+    if (p.sheet && p.sheet.at !== at) p.sheet.at = scan.at;
+  };
+  for (const t of panelWho.wrongTimes({ exit: read('exit.log'), scans, builds: BUILDS.slice(0, 2) })) {
+    const p = state.players[t.i], then = (at) => at >= t.from && at <= t.to, done = [];
+    for (const x of (charOf(t.i).changes || []).filter((c) => then(c.at))) { setChar(t.i, character.undo(charOf(t.i), x.slot, Date.now()).character); done.push(x.label + ': ' + (x.from || 'nothing') + ' is back'); }
+    if (p.sheet && then(p.sheet.at)) {
+      const good = panelWho.lastGood(scans, BUILDS[t.i], t.from);
+      delete p.sheet;
+      if (good) again(t.i, good);
+      done.push('panel figures' + (p.sheet ? ', those of ' + new Date(good.at).toISOString() + ' are back' : ''));
+    }
+    for (const k of ['spirit', 'supportCap', 'treePoints']) if (p[k] && then(p[k].at)) { delete p[k]; done.push(k); }
+    if (t.to === Infinity && onePlays.now() === t.i) onePlays.level(t.own); // that character is still in the game
+    const own = state.players[t.own], last = panelWho.lastGood(scans, BUILDS[t.own], Infinity);
+    if (last && last.at >= t.from && last.at <= t.to && last.at > ((own.sheet || {}).at || 0) && panelWho.panelOf(last.text).level === own.level) { again(t.own, last); exitLog('player ' + (t.own + 1) + ': panel figures of ' + new Date(last.at).toISOString()); }
+    if (done.length) exitLog('player ' + (t.i + 1) + ': scans of another character taken back: ' + done.join('; '));
+  }
+}
 function startLog() {
   logRead = false;
   // A name that no level line had yet: the whole log is read once more. The passives of that read are of every character in it, so the
@@ -3007,7 +3039,7 @@ function openSearch(i, s, name) {
   const ok = !!s && isSearch(s.url);
   logSearch(ok, name);
   if (ok) Promise.resolve(shell.openExternal(s.url)).catch((e) => exitLog('the browser did not open: ' + ((e && e.message) || e)));
-  send(i, 'toast', { text: ok ? 'Search opened: ' + name + '.' : 'No search for this slot.' });
+  send(i, 'toast', { text: ok ? 'Search opened: ' + name + '.' + (s.none ? ' ' + s.none + '.' : '') : 'No search for this slot.' });
 }
 function openSlotSearch(i, slot, idx) { openSearch(i, slotSearch(i, slot, idx), (MANY.includes(slot) && character.LABEL[slot + (idx + 1)]) || handName(i, character.rowPlace(slot, character.slotStates(charOf(i), BUILDS[i], liveStage(i))))); }
 // The button "Find next piece of gear": the slot with the largest estimated gain that was not searched yet, and its search. p.nextPiece: { max, cur, done }.

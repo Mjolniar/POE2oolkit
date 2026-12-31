@@ -25,20 +25,37 @@ function near(a, b, most) {
 // Letters of a word of a name that can be wrong: none up to 3 letters, one up to 6, two above.
 const slack = (word) => (NUMERALS.has(word) || word.length < 4 ? 0 : word.length < 7 ? 1 : 2);
 
-// The words of a name stand in a row of words from a place on.
+const like = (row, at, name) => at + name.length <= row.length && name.every((w, k) => near(w, row[at + k], slack(w)));
+// The words of a name stand in a row of words from a place on. A name of one short word has the same number of letters: "Theft" is no "Heft".
 function standsAt(row, at, name) {
-  if (at + name.length > row.length || !name.every((w, k) => near(w, row[at + k], slack(w)))) return false;
+  if (!like(row, at, name) || (name.length === 1 && name[0].length < 7 && row[at].length !== name[0].length)) return false;
   // The text "Rage II" is not a hit for "Rage" or "Rage I": after a name without a numeral no numeral may stand.
   return NUMERALS.has(name[name.length - 1]) || !NUMERALS.has(row[at + name.length]);
 }
 
+const rowsOf = (text) => String(text || '').split(/\r?\n/).map((l) => norm(l).split(' ').map(fixToken));
 // Returns the names (from the given list) that appear in the text. A name stands on one line.
 function findGems(text, names) {
-  const rows = String(text || '').split(/\r?\n/).map((l) => norm(l).split(' ').map(fixToken));
+  const rows = rowsOf(text);
   return [...names].filter((n) => {
     const words = norm(n).split(' ');
     return words[0] !== '' && rows.some((row) => row.some((_, at) => standsAt(row, at, words)));
   });
 }
 
-module.exports = { findGems, norm, fixToken };
+// The names on a picture of the whole screen. The quest list is on it too: words inside a quest or area name (data/quests.json) are no gem.
+// A gem with the same name as a quest counts on the open skills panel.
+let quests = null;
+function onScreen(text, names) {
+  if (!quests) { let l = []; try { l = require('../data/quests.json'); } catch (_) { /* no list: every hit counts */ } quests = [...new Set(l.flatMap((q) => [q[1], q[2]]).filter(Boolean).map(norm))].map((q) => q.split(' ')); }
+  const rows = rowsOf(text), panel = /\bSUPPORT GEM CAPACITY\b/i.test(text);
+  return findGems(text, names).filter((n) => {
+    const words = norm(n).split(' '), own = words.join(' ');
+    return rows.some((row) => row.some((_, at) => standsAt(row, at, words) && !quests.some((q) => q.length >= words.length && !(panel && q.join(' ') === own)
+      && row.some((_w, s) => s <= at && s + q.length >= at + words.length && like(row, s, q)))));
+  });
+}
+// True when every letter of the name is on a line of the text.
+const exact = (text, name) => { const n = ' ' + norm(name) + ' '; return String(text || '').split(/\r?\n/).some((l) => (' ' + norm(l) + ' ').includes(n)); };
+
+module.exports = { findGems, onScreen, exact, norm, fixToken };

@@ -1669,6 +1669,29 @@ const five = (n) => Math.max(5, Math.floor(n / 5) * 5);
 // piece breaks, and the part of a need the filters do not ask for, or null. Listings are instant buyout, cheapest first.
 const NAMED = 2; // the lines of a row that stand in its step ("Look for: ...")
 const RES_ASK = 45, ATTR_ASK = 40; // the most a search asks of one piece: about one top modifier
+// A character that levels: few listings of its level have many certain lines. The part of the listings with a line at a lowest roll is an estimate.
+const LEVELS = 65, ANY_PART = 0.25, RARE_PART = 0.1, ENOUGH = 0.004; // ENOUGH: under this part of the listings a search counts as empty
+const FIRM = /^(?:str|dex|int|spirit|ms|charm_slots)$/; // what a gem, a skill or a charm of now needs, and Movement Speed: these stay required
+function shareOf(x, cls, level) {
+  const top = reachOf(cls, x.key, level) * 1.3, base = /^(?:lvl_|spirit|rarity)/.test(x.key) ? RARE_PART : ANY_PART; // reachOf: the lowest roll of the best tier. Its highest one is about 1.3 times that
+  return isFinite(top) && top > 0 ? base * Math.max(0.1, Math.min(1, (top - x.min + 1) / top)) : base;
+}
+// The part of the listings with at least n of the lines.
+function shareWith(parts, n) {
+  let odds = [1]; for (const p of parts) odds = odds.concat(0).map((v, i) => v * (1 - p) + (i ? odds[i - 1] : 0) * p);
+  return odds.slice(n).reduce((t, v) => t + v, 0);
+}
+// How many of the lines a search of this level asks for: { n, soft: the lines of which n will do }. null: it can ask for all of them.
+// named: the search is for one base. Few of a base are listed while a character levels.
+const NAMED_PART = 0.05, NAMED_LEVEL = 60;
+function thinned(took, cls, level, named) {
+  if (!(level > 0 && level < LEVELS)) return null;
+  const firm = took.filter((x) => FIRM.test(x.key)), soft = took.filter((x) => !firm.includes(x)), part = (l) => l.map((x) => shareOf(x, cls, level)), base = part(firm).reduce((t, p) => t * p, named ? NAMED_PART : 1), of = part(soft);
+  if (soft.length < 2 || base * shareWith(of, soft.length) >= ENOUGH) return null;
+  let n = soft.length - 1;
+  while (n > 1 && base * shareWith(of, n) < ENOUGH) n--;
+  return { n, soft };
+}
 const heaviest = (stats, build) => Object.entries(stats).map(([k, v]) => [k, v, weightOf(build, k) * v]).filter((x) => x[2] > 0).sort((x, y) => y[2] - x[2]); // [[key, value, weight]]
 // The trade category of an item class of the guide.
 const categoryOfClass = (cls, slot) => (/^(?:weapon|offhand|quiver|weapon3)$/.test(slot) ? tradeLink.categoryFor('weapon', { weaponClasses: { [cls]: 'weapon' } }) : tradeLink.categoryFor(slot, {}));
@@ -1744,6 +1767,7 @@ function search(o) {
   const at = searchPlace(build, phase, o, slot, o.worn), worn = o.worn || null, cat = (at && at.cls && categoryOfClass(at.cls, slot)) || categoryAt(build, slot, worn, phase) || (slot === 'offhand' && worn && !isArm(worn) ? categoryOfClass(worn.itemClass, slot) : null), kind = kindAt(slot, cat);
   const w = at ? wants(build, phase, slot, null, at.place) : wants(build, phase, slot, kind === 'weapon' && slot === 'offhand' ? { itemClass: classAt(build, slot) } : null), own = at && w.piece ? idsOf(w.piece) : idsAt(build, slot, level);
   const said = [], asks = [];
+  let none = ''; // why the page can be empty
   // One filter: in the line of the search, and as a text of its own.
   const say = (label, min) => { said.push(label + ' ' + min + '+'); asks.push(label.charAt(0).toUpperCase() + label.slice(1) + ' ' + min + ' or more'); };
   const cls = (at && at.cls) || (worn && worn.itemClass) || PIECE_CLASS[slot], named = o.asked && o.asked.named && !w.unique ? o.asked.named.filter((k) => w.stats[k] > 0) : [];
@@ -1762,7 +1786,7 @@ function search(o) {
     const req = reqFilters(needs, slot, worn, WEAPON_SLOTS.has(kind), level, !!query.name);
     if (Object.keys(req.filters).length) query.filters.req_filters = { filters: req.filters };
     const body = { query, sort: { price: 'asc' } }, warn = warns.join('. ') || null;
-    return { url: tradeLink.urlFor(o.league, body), text: text + (warn ? '. ' + warn : ''), body, asks: asks.concat(level ? 'Level ' + level + ' or lower' : [], req.text || []), warn };
+    return { url: tradeLink.urlFor(o.league, body), text: text + (warn ? '. ' + warn : ''), body, asks: asks.concat(level ? 'Level ' + level + ' or lower' : [], req.text || []), warn, none };
   };
   if (w.unique && !(worn && worn.rarity === 'Unique' && eng.uniqueName(worn.name).toLowerCase() === w.unique.toLowerCase() && !keysLeft(worn, w.keys).length)) {
     uniqueQuery(query, w.unique, w.keys);
@@ -1893,26 +1917,33 @@ function search(o) {
   // The same for the prefixes.
   const heads = keyLines.filter((l) => sides.get(l.parts[0].key) === 'p').length, fronts = took.filter((x) => sides.get(x.key) === 'p');
   if (!fronts.every((x) => x.min <= (has[x.key] || 0))) over.push(...fronts.sort((x, y) => rank(x) - rank(y)).slice(Math.max(0, PREFIXES - heads)));
+  const thin = thinned(took.filter((x) => !over.includes(x)), cls, level, !!grants), extra = thin ? thin.soft.concat(over.filter((x) => !ATTR.includes(x.key))) : over;
+  if (thin) over.push(...thin.soft);
+  // A search that no listing can match, or nearly none.
+  const high = level > 0 && level < LEVELS ? took.find((x) => !over.includes(x) && FIRM.test(x.key) && x.min > reachOf(cls, x.key, level) * 1.5) : null;
+  if (high) none = 'No piece of level ' + level + ' rolls ' + labelOf(high.key) + ' ' + high.min + '. With an empty page the worn piece stays';
+  else if (grants && level > 0 && level < NAMED_LEVEL) none = 'Few ' + w.piece.base.name + ' are listed at this level. With an empty page the worn piece stays';
+  if (none) warns.unshift(none);
   for (const x of over) {
     if (x.group) either.splice(either.indexOf(x.group), 1); else for (const f of x.f) must.splice(must.indexOf(f), 1);
     said.splice(said.indexOf(x.said), 1); asks.splice(asks.indexOf(x.asked), 1);
     used.delete(x.key); x.ids.forEach((id) => used.delete(id));
     if (ATTR.includes(x.key)) warns.push(labelOf(x.key) + ': ' + x.min + ' needed from this piece, it is not in the search. It has to come from another piece');
   }
-  unasked((k) => (k === 'lvl_skill' ? took.some((x) => /^lvl_/.test(x.key)) : used.has(k)));
+  unasked((k) => (k === 'lvl_skill' ? took.some((x) => /^lvl_/.test(x.key)) : used.has(k) || (thin && extra.some((x) => x.key === k))));
   // the guide's other stats, the heaviest first
-  const rest = heaviest(w.stats, build).filter(([k]) => k !== 'res_ele' && !used.has(k) && !(k === 'lvl_skill' && used.has(lvKey))).slice(0, 5);
+  const rest = thin ? [] : heaviest(w.stats, build).filter(([k]) => k !== 'res_ele' && !used.has(k) && !(k === 'lvl_skill' && used.has(lvKey))).slice(0, 5);
   const mark = said.length;
-  for (const x of over) add(some, x.key, x.min, x.label);
+  for (const x of extra) add(some, x.key, x.min, x.label);
   // No worn piece with this defence: the lines that raise it.
-  for (const x of lacking.length ? w.piece.pick.flatMap((l) => l.parts) : []) if (LOCAL_DEF.has(x.key) && lacking.includes(x.key.split('_')[0]) && x.low) add(some, x.key, partial(x.low));
+  for (const x of lacking.length && !thin ? w.piece.pick.flatMap((l) => l.parts) : []) if (LOCAL_DEF.has(x.key) && lacking.includes(x.key.split('_')[0]) && x.low) add(some, x.key, partial(x.low));
   for (const [k, v] of rest) {
     if (k === 'lvl_skill' && build.levelKeys) for (const [lk, lv] of Object.entries(w.levels)) add(some, lk, Math.max(1, lv - 1));
     else if (k === 'lvl_skill') add(some, lvKey, Math.max(1, v - 1), 'skill levels');
     else add(some, k, partial(v));
   }
   // The part that will do is one an item can have next to the suffixes it must have. With the lines the row names in the search, none of the others is asked.
-  const count = said.length - mark, need = met && !lacking.length ? 0 : Math.min(count >= 3 ? 2 : count ? 1 : 0, real ? 2 : free.filter((k) => !ofSuffix(k)).length + Math.max(0, SUFFIXES - head - ends.length));
+  const count = said.length - mark, need = thin ? Math.min(thin.n, count) : met && !lacking.length ? 0 : Math.min(count >= 3 ? 2 : count ? 1 : 0, real ? 2 : free.filter((k) => !ofSuffix(k)).length + Math.max(0, SUFFIXES - head - ends.length));
   if (!need) { some.length = 0; said.length = asks.length = mark; }
   const lines = said.length - mark;
   const text = 'Search: ' + [said.slice(0, mark).join(', '), some.length ? need + ' of: ' + said.slice(mark).join(', ') : ''].filter(Boolean).join('; ');

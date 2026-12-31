@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const gearPlan = require('../gearPlan');
-const gemScan = require('../gemScan');
+const gemScan = require('../gemScan'), panelWho = require('../panelWho');
 const gemData = require('../gemData');
 const gemSockets = require('../gemSockets');
 const guideParts = require('../guideParts');
@@ -227,11 +227,13 @@ function makeScreenScan(d) {
   }
   // The text of one half goes to its player. While another character plays, nothing of it is saved. Returns the rewards to show or null.
   function take(i, { text, panel, sockets, globe }, img) {
-    const p = state().players[i], other = d.otherPlays(), extra = [];
+    const p = state().players[i], who = panelWho.panelOf(text), extra = [];
+    // The panel of another class: nothing of it is saved for this build.
+    const other = d.otherPlays() || (panelWho.fits(who, d.builds()[i]) === false ? 'A level ' + who.level + ' ' + who.name : '');
     const sheet = screenRead.readCharSheet(panel && panel.attrText ? text + '\n' + panel.attrText : text, panel ? panel.res : null, panel ? panel.attrs : null), hud = screenRead.readHud(text, { level: p.level });
     const read = !other && (sheet || hud.life || hud.mana) ? d.scanSheet(i, sheet, hud) : null;
     if (read) extra.push(...read.said);
-    const hits = other ? [] : gemScan.findGems(text, scanCandidates(i));
+    const hits = other ? [] : gemScan.onScreen(text, scanCandidates(i));
     if (!other) {
       try { if (takeSpirit(i, text, hud, globe, sheet && sheet.spirit) && !extra.includes('Spirit')) extra.push('Spirit'); } catch (e) { exitLog('Spirit of the scan not read ' + ((e && e.message) || e)); }
       const caps = screenRead.readCapacity(text);
@@ -241,7 +243,7 @@ function makeScreenScan(d) {
       const quests = takeQuests(text);
       if (quests) extra.push(quests + ' quest' + (quests === 1 ? '' : 's'));
     }
-    const seenOld = gemScan.findGems(text, gemsOf(i)).filter((name) => !hits.includes(name)); // before the new ones are ticked
+    const seenOld = gemScan.onScreen(text, gemsOf(i)).filter((name) => !hits.includes(name)); // before the new ones are ticked
     for (const name of hits) d.markGem(i, name);
     let more = '';
     if (sockets && !other) try {
