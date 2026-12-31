@@ -2998,12 +2998,12 @@ function slotSearch(i, slot, idx, needs, asked) {
   try { return gearPlan.search({ league: uiState().league, build: b, phase: ph, slot, idx, asked: asked || gearPlan.askedIn(gearView(i).plan, slot, idx, resFix(i, true)), level: p.level, worn: open ? null : worn[at] || worn[0] || null, needs: needs || needsFor(i) }); } catch (e) { exitLog('gear search failed ' + ((e && e.stack) || e)); return null; }
 }
 // The log line of a Search button of the main window, with its page.
-function logSearch(ok) { exitLog('main window: Search clicked (' + appPages.page() + ')' + (ok ? '' : ', no search link')); }
+function logSearch(ok, name) { exitLog('main window: Search clicked (' + appPages.page() + ')' + (ok ? '' : ', no search link') + (name ? ': ' + name : '')); }
 // Opens the address of a search in the browser and says which one. Only an address of the trade site opens. The page shows what the search asks for.
 function openSearch(i, s, name) {
   const ok = !!s && isSearch(s.url);
-  logSearch(ok);
-  if (ok) shell.openExternal(s.url);
+  logSearch(ok, name);
+  if (ok) Promise.resolve(shell.openExternal(s.url)).catch((e) => exitLog('the browser did not open: ' + ((e && e.message) || e)));
   send(i, 'toast', { text: ok ? 'Search opened: ' + name + '.' : 'No search for this slot.' });
 }
 function openSlotSearch(i, slot, idx) { openSearch(i, slotSearch(i, slot, idx), (MANY.includes(slot) && character.LABEL[slot + (idx + 1)]) || handName(i, character.rowPlace(slot, character.slotStates(charOf(i), BUILDS[i], liveStage(i))))); }

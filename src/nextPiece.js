@@ -1,20 +1,24 @@
 // "Find next piece of gear": the slot where a cheap piece brings the most at the current level, and one trade search for it. The program sends no search,
 // the button opens the address in the browser.
-// The search asks for what the character can equip (level, attributes), under a highest price, and for a lowest weighted sum: the stats the build uses and the
-// character lacks, each with its weight. The order of the slots and the weights are estimates.
-// A link of the trade site has no place for an order: the page lists by price (read on 2026-12-31). So the lowest sum has to leave out the weak items. A click
-// on "Sum" at an item of the page puts the best first.
+// The search asks for what the character can equip (level, attributes), under a highest price, and for a number of the stats the build uses and the character
+// lacks: "2 of these lines", each with a lowest roll. Every line at its lowest roll brings the same worth, so any 2 of them are better than the worn piece.
+// The site refuses a weighted sum, and any search over ROOM filters, from a browser without a login. The order of the slots and the weights are estimates.
 const gearPlan = require('./gearPlan'), ledger = require('./ledger'), tradeLink = require('./tradeLink');
 const G = gearPlan.parts, ATTR = ['str', 'dex', 'int'], ELE = ['fire', 'cold', 'lightning'];
 
 const SLOTS = ['weapon', 'offhand', 'quiver', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
-const MOST = 8;        // filters of the weighted sum. The site refuses a search with too many
+const MOST = 8;        // lines a search looks at
+const ROOM = 12;       // filters of a search without a login: stat filters, site filters and one for each count group. Of 137 craft searches since 2026-12-30 all up to 12 passed, all over 12 were refused
+const LINES = 4;       // lines a search has room for, at least
+const NEED_REQ = (level) => level * 2 + 10; // no armour piece of a level asks for more of an attribute: the highest of 97 copied pieces was 2 x level - 1
+const ON = 0.25, RARE = 0.1; // the part of the listings with a certain line, and with a skill level or Spirit (estimates, for the number of lines alone)
 const LEAST = 0.12;    // a line worth less than this part of the best one is left out
 const SHORT = 3;       // the worth of a point of a resistance or an attribute the character is short of, as in power() of gearPlan.js
 const ROLL = 0.55;     // the part of the best roll of the level a cheap piece has on its lines
 const FALLS = 0.04;    // what the own figures of a piece fall behind for each level under the character's
 const BEHIND = 25;     // levels counted for that
-const GOOD = 0.5;      // the lowest sum of a search: this part of two good prefixes and two good suffixes of the level. 6 of the first 10 listings of a helmet search at level 18 reached it (2026-12-31)
+const GOOD = 0.5;      // the least worth of the lines of a search: this part of two good prefixes and two good suffixes of the level. 6 of the first 10 listings of a helmet search at level 18 reached it (2026-12-31)
+const LOW = 0.2;       // the same for the wider search
 const STRONG = 0.8;    // a worn piece with this part of them stays: a ring with 106% at level 18 had no better listing up to 1 Exalted (2026-12-31)
 const FIXED = 60;      // under this level nearly nobody lists one certain base (Rattling Sceptre up to level 18: none at any price, 2026-12-31)
 const CURRENCY = { exalted: 'Exalted Orb', chaos: 'Chaos Orb', divine: 'Divine Orb' };
@@ -110,13 +114,30 @@ function goodOf(lines, weigh) {
   for (const x of from.slice().sort((a, b) => b.top * weigh(b) - a.top * weigh(a))) { const side = x.side.includes('p') && n.p < 2 ? 'p' : x.side.includes('s') && n.s < 2 ? 's' : ''; if (side) { n[side]++; best.push(x); } }
   return best.reduce((t, x) => t + x.top * weigh(x), 0);
 }
+const DEF_NAME = (field) => (Object.values(G.DEF_FIELD).find(([, x]) => x === field) || [''])[0];
+// The lines of a search and how many of them a piece needs: { n, list: [{ x, min }] }. null: no piece of the level is better than the worn one by them.
+// target: the worth of the worn piece and a bit more, or a part of a good piece of the level. Each line has to bring target / n.
+// had: keys that every listing has by another filter. room: filters left.
+function choiceOf(L, had, wide, room) {
+  const lines = L.lines.slice(0, MOST).filter((x) => !had.includes(x.key)), has = lines.reduce((t, x) => t + (L.stats[x.key] || 0) * x.each, 0), target = Math.max(has * 1.05, goodOf(lines, (x) => x.each) * (wide ? LOW : GOOD));
+  let best = null;
+  if (target > 0 && room > 0) for (const n of [1, 2, 3]) {
+    const step = (x) => (x.top < 5 && x.top % 1 ? 0.1 : 1), low = (x) => { const s = step(x); return Math.max(s, Math.round(Math.ceil(target / n / x.each / s - 1e-9) * s * 10) / 10); };
+    const part = (x, min) => Math.min(1, (x.top - min + step(x)) / x.top), list = lines.map((x) => ({ x, min: low(x) })).filter(({ x, min }) => min <= x.top).map((y) => Object.assign(y, { p: (/^(lvl_|spirit)/.test(y.x.key) ? RARE : ON) * part(y.x, y.min) })).sort((a, b) => b.p - a.p).slice(0, room);
+    if (list.length < n) continue;
+    let odds = [1]; for (const { p } of list) odds = odds.concat(0).map((v, i) => v * (1 - p) + (i ? odds[i - 1] : 0) * p);
+    const hit = odds.slice(n).reduce((t, v) => t + v, 0);
+    if (!best || hit > best.hit) best = { n, list, hit };
+  }
+  return best;
+}
 // Why no search is worth it for a slot, or ''.
 function staysFor(o, L) {
   const skill = (o.level || 0) < FIXED ? grantOf(L.worn, o.phase) : '';
   if (skill) return 'only a ' + L.worn.base + ' grants ' + skill + ', and few are listed at this level';
   if (L.hits || !L.worn) return '';
   const lines = L.lines.slice(0, MOST), each = (x) => x.each, good = goodOf(lines, each);
-  return good > 0 && lines.reduce((n, x) => n + (L.stats[x.key] || 0) * x.each, 0) >= good * STRONG ? 'the worn piece is strong for level ' + o.level : '';
+  return good > 0 && (lines.reduce((n, x) => n + (L.stats[x.key] || 0) * x.each, 0) >= good * STRONG || !choiceOf(L, [], true, LINES)) ? 'the worn piece is strong for level ' + o.level : '';
 }
 // The trade search of a slot: { url, text, asks, warn, body }. o as in order(), and league, max, cur, table (the currency prices), row. wide: the search after an
 // empty page: every piece better than the worn one, any base, no lowest Energy Shield.
@@ -124,7 +145,7 @@ function search(o) {
   const L = lookAt(o, o.row);
   if (!L) return null;
   const { build, slot, worn, stats } = L, C = (o.needs || {}).ledger || null, asks = [], warns = [], must = [], ef = {}, query = { status: { option: 'securable' }, stats: [], filters: {} };
-  const need = (key, min, text) => { const id = G.idOf(key, {})[0]; if (id && min > 0) { must.push({ id, value: { min } }); asks.push(text || gearPlan.labelOf(key) + ' ' + min + ' or more'); } };
+  const need = (key, min, text) => { const id = G.idOf(key, {})[0]; if (id && min > 0) { must.push({ key, id, value: { min } }); asks.push(text || gearPlan.labelOf(key) + ' ' + min + ' or more'); } };
   // What a gem or a skill of now needs from the worn piece.
   const attrs = (o.needs || {}).attrs, held = worn && attrs ? gearPlan.without(o.needs, worn, true) : null;
   if (held && held.attrs && attrs.known !== false) for (const k of ATTR) { const min = attrs.need[k] || 0, own = stats[k] || 0; if (own > 0 && (attrs.have[k] || 0) >= min && held.attrs.have[k] < min) need(k, Math.ceil(min - held.attrs.have[k])); }
@@ -147,22 +168,28 @@ function search(o) {
     const v = figure(worn, prop), min = Math.floor(v * 0.8);
     if (min > 0 && G.defProps(build).includes(prop)) { ef[field] = { min }; asks.push(prop + ' ' + min + ' or more'); }
   }
-  const lines = L.hits ? [] : L.lines.slice(0, MOST), scale = lines.length ? 10 / Math.max(...lines.map((x) => x.each)) : 1, weigh = (x) => Math.max(0.1, Math.round(x.each * scale * 10) / 10);
-  if (must.length) query.stats.push({ type: 'and', filters: must });
-  if (lines.length) {
-    const has = lines.reduce((n, x) => n + (stats[x.key] || 0) * weigh(x), 0);
-    // The sum stands first: the sort names its place.
-    query.stats.unshift({ type: 'weight', filters: lines.flatMap((x) => x.ids.slice(0, 1).map((id) => ({ id, value: { weight: weigh(x) } }))), value: { min: Math.max(1, Math.ceil(has * 1.05), o.wide ? 0 : Math.round(goodOf(lines, weigh) * GOOD)) } });
-    asks.push('A good sum of: ' + lines.map((x) => gearPlan.labelOf(x.key)).join(', '));
+  // The attributes that can matter: a ring, an amulet and a belt ask for none, a low piece for few.
+  const req = G.reqFilters(o.needs, slot, worn, L.kind === 'weapon', o.level, false), rf = req.filters, free = ['ring', 'amulet', 'belt'].includes(slot);
+  for (const k of ATTR) if (rf[k] && (free || (L.kind !== 'weapon' && o.level && rf[k].max >= NEED_REQ(o.level)))) delete rf[k];
+  const site = () => 3 + Object.keys(rf).length + Object.keys(ef).length + must.length + 1; // 3: category, rarity, price. 1: the count group
+  if (!L.hits) {
+    for (const k of Object.keys(ef)) if (k !== 'spirit' && ROOM - site() < LINES) { delete ef[k]; asks.splice(asks.findIndex((t) => t.startsWith(DEF_NAME(k))), 1); }
+    const pick = choiceOf(L, must.map((f) => f.key), o.wide, ROOM - site());
+    if (pick) {
+      query.stats.unshift({ type: 'count', value: { min: pick.n }, filters: pick.list.map(({ x, min }) => ({ id: x.ids[0], value: { min } })) });
+      asks.push(pick.n + ' or more of: ' + pick.list.map(({ x, min }) => gearPlan.labelOf(x.key) + ' ' + min + '+').join(', '));
+    }
   }
+  if (must.length) query.stats.push({ type: 'and', filters: must.map(({ id, value }) => ({ id, value })) });
   if (Object.keys(ef).length) query.filters.equipment_filters = { filters: ef };
-  const req = G.reqFilters(o.needs, slot, worn, L.kind === 'weapon', o.level, false), price = priceFilter(o.max, o.cur, o.table);
-  if (Object.keys(req.filters).length) query.filters.req_filters = { filters: req.filters };
+  const price = priceFilter(o.max, o.cur, o.table);
+  if (Object.keys(rf).length) query.filters.req_filters = { filters: rf };
   query.filters.type_filters = { filters: { category: { option: L.cat }, rarity: { option: 'nonunique' } } };
   query.filters.trade_filters = { filters: { price } };
   asks.push(priceText(o));
   if (o.level) asks.push('Level ' + o.level + ' or lower');
-  if (req.text) asks.push(req.text);
+  const lim = ATTR.filter((k) => rf[k]).map((k) => gearPlan.labelOf(k) + ' ' + rf[k].max);
+  if (lim.length) asks.push('Requirements up to ' + lim.join(', '));
   if (attrs && attrs.known === false) warns.push('The attributes are not known. Scan the character panel for a closer limit');
   if (!query.stats.length) query.stats.push({ type: 'and', filters: [] });
   const body = { query, sort: { price: 'asc' } };
