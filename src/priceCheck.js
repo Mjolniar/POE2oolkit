@@ -1426,8 +1426,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // until the next response from the site reports the real count.
 // back(kind, at): a request that never left the computer gives the slot it took at that time back.
 // user: a request of a price check the user started (opt.user in take). Its searches may use USER_SHARE of the 5-minute window. Every
-// other request keeps share there, so a run in the background leaves room for the user. Every other window has share for both. The two kinds
-// have a queue each, and a request in the background waits while one of the user waits.
+// other request keeps share there, so a run in the background leaves room for the user. The two kinds have a queue each, and a request in
+// the background waits while one of the user waits.
+// auto: a search the program sends by itself, the 12-hour run (opt.auto). It keeps share in the windows over 5 minutes. Every other search
+// may use USER_SHARE there. play: the game is open. The run then gets PLAY_MOST searches in such a window, at most PLAY_SHARE of its limit.
+// The searches of the run are counted for this. Where user is an argument it is true, or an object with user, auto and play.
 // budget(kind, user): what is left, for the line of the price window. See there.
 // shut(): milliseconds until a refusal of the site ends, 0 with none. Every other wait comes from the app's own share of the limits.
 // snapshot() and restore() carry the counts and a refusal's end time across a restart of the program.
@@ -1435,25 +1438,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function parseRules(text) {
   return String(text || '').split(',').map((s) => s.split(':').map(Number)).filter((r) => r.length >= 2 && r.every((n) => n >= 0));
 }
-const USER_SHARE = [26, 30], PERIOD = 300; // 26 of 30 searches in 300 seconds
+const USER_SHARE = [26, 30], PERIOD = 300; // 26 of 30 searches in 300 seconds, 260 of 300 in 6 hours
+const PLAY_MOST = 120, PLAY_SHARE = 0.4;
 function makeLimiter(share, gap, onChange) {
   share = share || 0.7;
-  const allowed = (kind, limit, secs, user) => Math.max(1, Math.floor(limit * share), user && kind === 'search' && secs === PERIOD ? Math.floor(limit * USER_SHARE[0] / USER_SHARE[1]) : 0);
+  const by = (user) => (user === true ? { user: true } : user || {});
+  const more = (secs, w) => (secs === PERIOD ? !!w.user : secs > PERIOD && !w.auto);
+  const allowed = (kind, limit, secs, user) => Math.max(1, Math.floor(limit * share), kind === 'search' && more(secs, by(user)) ? Math.floor(limit * USER_SHARE[0] / USER_SHARE[1]) : 0);
   const changed = () => { try { if (onChange) onChange(); } catch (_) { /* saving only */ } };
   gap = gap == null ? 1000 : gap; // milliseconds between any two requests
   let lastAt = 0;
   let clockAt = 0;
   const lanes = { user: Promise.resolve(), rest: Promise.resolve() };
   let asked = 0; // requests of the user that wait for their slot
-  // own: the time of every request.
+  // own: the time of every request. auto: the times of the 12-hour run among them.
   const S = {
-    search: { rules: [[5, 10], [15, 60], [30, 300]], own: [], ghosts: [], extra: {}, at: 0, until: 0 },
-    fetch: { rules: [[12, 4], [16, 12], [50, 300]], own: [], ghosts: [], extra: {}, at: 0, until: 0 }
+    search: { rules: [[5, 10], [15, 60], [30, 300]], own: [], auto: [], ghosts: [], extra: {}, at: 0, until: 0 },
+    fetch: { rules: [[12, 4], [16, 12], [50, 300]], own: [], auto: [], ghosts: [], extra: {}, at: 0, until: 0 }
   };
   // The counts with every time moved back.
   function moved(s, back) {
     const shift = (x) => (x > 0 ? x - back : 0);
-    return Object.assign({}, s, { own: s.own.map(shift), ghosts: s.ghosts.map(shift), at: shift(s.at), until: shift(s.until) });
+    return Object.assign({}, s, { own: s.own.map(shift), auto: s.auto.map(shift), ghosts: s.ghosts.map(shift), at: shift(s.at), until: shift(s.until) });
   }
   // The time now. When the system clock was set back, every stored time moves back by the same amount: a request
   // leaves its window after the usual wait.
@@ -1485,6 +1491,8 @@ function makeLimiter(share, gap, onChange) {
     const t = clock();
     let wait = Math.max(0, s.until - t);
     for (const [limit, secs] of s.rules) wait = Math.max(wait, freeIn(used(s, secs, t), secs, allowed(kind, limit, secs, user), 1, t));
+    const w = by(user);
+    if (kind === 'search' && w.auto && w.play) for (const [limit, secs] of s.rules) if (secs > PERIOD) wait = Math.max(wait, freeIn({ own: s.auto.filter((x) => t - x < secs * 1000), extra: 0, since: 0 }, secs, Math.max(1, Math.min(PLAY_MOST, Math.floor(limit * PLAY_SHARE))), 1, t));
     return wait;
   }
   // Requests that fit right now, across all windows.
@@ -1530,7 +1538,7 @@ function makeLimiter(share, gap, onChange) {
     let told = -1;
     for (;;) {
       if (opt.alive && !opt.alive()) return -1;
-      const w = Math.max(waitMs(kind, opt.user), lastAt + gap - Date.now(), !opt.user && asked ? 250 : 0);
+      const w = Math.max(waitMs(kind, opt), lastAt + gap - Date.now(), !opt.user && asked ? 250 : 0);
       if (w > maxWait) return w;
       if (w <= 0) break;
       const secs = Math.ceil(w / 1000);
@@ -1542,7 +1550,8 @@ function makeLimiter(share, gap, onChange) {
     const t = clock();
     lastAt = t;
     s.own.push(t);
-    if (s.own.length > 800) s.own = s.own.filter((x) => t - x < 21600e3);
+    if (opt.auto) s.auto.push(t);
+    for (const k of ['own', 'auto']) if (s[k].length > 800) s[k] = s[k].filter((x) => t - x < 21600e3);
     changed();
     return 0;
   }
@@ -1567,6 +1576,8 @@ function makeLimiter(share, gap, onChange) {
     let i = own.length - 1;
     while (i > 0 && own[i] > at) i--;
     if (i < 0) return;
+    const auto = S[kind].auto, j = auto.lastIndexOf(own[i]);
+    if (j >= 0) auto.splice(j, 1);
     own.splice(i, 1);
     changed();
   }
@@ -1575,10 +1586,11 @@ function makeLimiter(share, gap, onChange) {
   function snapshot() {
     const t = clock();
     const out = { at: t, lastAt, kinds: {} };
-    for (const [k, s] of Object.entries(S)) out.kinds[k] = { own: s.own.filter((x) => t - x < 21600e3).slice(-400), rules: s.rules, extra: s.extra, seen: s.at, until: s.until };
+    for (const [k, s] of Object.entries(S)) out.kinds[k] = { own: s.own.filter((x) => t - x < 21600e3).slice(-400), auto: s.auto.filter((x) => t - x < 21600e3).slice(-400), rules: s.rules, extra: s.extra, seen: s.at, until: s.until };
     return out;
   }
-  // Values from a file are checked: times in the future are dropped and a refusal ends within 2 hours.
+  // Values from a file are checked: times in the future are dropped and a refusal ends within 2 hours. A file of an older version does not
+  // name the searches of the run: every one of them counts as one.
   function restore(j) {
     const t = Date.now();
     if (!j || !j.kinds || !(j.at <= t)) return false;
@@ -1586,7 +1598,7 @@ function makeLimiter(share, gap, onChange) {
       const o = j.kinds[k];
       if (!o) continue;
       const times = (list, span) => list.filter((x) => Number.isFinite(x) && x <= t && t - x < span).sort((a, b) => a - b);
-      if (Array.isArray(o.own)) s.own = times(o.own, 21600e3);
+      if (Array.isArray(o.own)) { s.own = times(o.own, 21600e3); s.auto = Array.isArray(o.auto) ? times(o.auto, 21600e3) : s.own.slice(); }
       if (Array.isArray(o.rules) && o.rules.length && o.rules.every((r) => Array.isArray(r) && r[0] > 0 && r[1] > 0)) s.rules = o.rules.map((r) => [+r[0], +r[1]]);
       if (o.seen > 0 && o.seen <= t && o.extra && typeof o.extra === 'object') {
         s.at = o.seen;
@@ -1795,7 +1807,7 @@ function makeMarket(o) {
   // wait: { maxWait, alive }, how long the read may wait in the queue. Without it the read ends with the check of its search, and it
   // waits as long as the search may, at least the usual time: the search is made.
   // of: { body, total, at } of the search, for o.onRead. market.more has none.
-  const readWait = (q) => (q && (q.alive || q.maxWait != null) ? { alive: q.alive, onWait: q.onWait, again: q.again, user: q.user, maxWait: Math.max(waitOf(null), waitOf(q)) } : null);
+  const readWait = (q) => (q && (q.alive || q.maxWait != null) ? { alive: q.alive, onWait: q.onWait, again: q.again, user: q.user, auto: q.auto, maxWait: Math.max(waitOf(null), waitOf(q)) } : null);
   async function listings(ids, queryId, q, wait, of) { // listing index 2
     const f = await requestTwice('fetch', TRADE + '/api/trade2/fetch/' + ids.join(',') + '?query=' + encodeURIComponent(queryId) + '&realm=poe2', null, wait || readWait(q));
     if (f.cancelled) return { cancelled: true, error: 'Cancelled.' };

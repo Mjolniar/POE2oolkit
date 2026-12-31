@@ -43,7 +43,7 @@ Settings has the list of the keys of the program. All of them except Ctrl+D can 
 
 - Source: asks of the public trade site, and poe.ninja for currency and unique items.
 - Every figure comes from asks. An ask is an unsold offer.
-- Request limits of the trade site: the program counts its requests and waits at the limit.
+- Request limits of the trade site: the program counts its requests and waits at the limit. It uses up to 260 of the 300 searches the site gives in 6 hours.
 - Estimate: made from stored checks and poe.ninja prices, with no search.
 
 ## Build data

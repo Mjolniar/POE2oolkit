@@ -1257,7 +1257,7 @@ const priceCache = {
   }
 };
 // One limiter for every search: it keeps the overlay inside a share of the trade site's request limits. A price check of the user may use more
-// of the 5-minute window (priceMarket().user) than the searches in the background.
+// of the 5-minute window (priceMarket().user) than the searches in the background. The 12-hour run may use less of the 6 hours than the rest.
 // Its request counts and the end time of a refusal are saved to capture/trade-limits.json a fifth of a second after a
 // change and when the program exits, and read back at the start. A file that is there and cannot be read can hold the end of a refusal: it
 // is tried again for a minute, and no search leaves and nothing is saved until then.
@@ -3788,6 +3788,7 @@ function saveSession(obj) {
   craftFiles.write('craft-session.json', Object.assign({ note: 'The craft session of the Craft window. session null: none runs.' }, obj || { session: null }), 0, { backup: false });
 }
 let craftBrief = '';
+const gameOpen = require('./src/main/gameOpen').makeGameOpen({ execFile, log: (t) => exitLog(t) }); // for the pace of the 12-hour run
 // The state of the Craft page and its value table are built after the start in two steps, before the first price check needs them. With the
 // 12-hour run on, its own start at 20 seconds makes the state.
 function warmCraft() {
@@ -3810,6 +3811,8 @@ function craftApp() {
     uniques: () => loadUniques(), copyText,
     league: () => uiState().league,
     market: () => priceMarket(),
+    game: gameOpen,
+    runWait: (q) => (priceLimiter.shut() > 0 ? 0 : priceLimiter.waitMs('search', q)), // a refusal of the site is handled by the search itself
     // One price check of an item text for the Craft window, through the same limiter and result store as Ctrl+D.
     // A run sends its checks one after another, so a wider search waits for its slot in the limiter's queue.
     measure: (text, opt) => priceCheck.appraise(priceCheck.plan(text), {

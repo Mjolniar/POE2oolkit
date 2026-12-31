@@ -44,7 +44,7 @@ window.Pages.home = (() => {
   // With a session: the item and its next step. Without one: the craft that pays, a copy that needs a lower price, the first test, or the closest craft.
   function craft(b) {
     const x = b || {}, s = x.session, run = x.run, n = x.counts, near = x.near;
-    const price = run && !s ? '<p class="row">' + K.dim('Price run: ' + (run.nextAt ? 'next ' + K.clock(Date.parse(run.nextAt) || +run.nextAt) : run.state === 'held' ? 'paused' : run.done < run.total ? run.done + ' of ' + run.total + ' searches' : 'limit reached')) + K.act('priceRun', 'Turn off', { on: false }, { title: 'The 12-hour run of the Craft page. Its settings are there' }) + '</p>' : '';
+    const price = run && !s ? '<p class="row">' + K.dim('Price run: ' + (run.nextAt ? 'next ' + K.clock(Date.parse(run.nextAt) || +run.nextAt) : run.state === 'held' ? 'paused' : run.done < run.total ? run.done + ' of ' + run.total + ' searches' : 'limit reached') + (run.slow ? ', slow while the game is open' : '')) + K.act('priceRun', 'Turn off', { on: false }, { title: 'The 12-hour run of the Craft page. Its settings are there' }) + '</p>' : '';
     const body = s ? K.facts([['Item', x.item ? x.item.name : ''], ['Spent', s.spentText || (s.steps ? K.count(s.steps, 'step') : '')], ['Next', s.nextText]]) :
       x.best ? (x.buyText ? '<p>Buy: <b>' + K.esc(x.buyText.replace(/\.$/, '')) + '</b></p>' : K.line(x.best.name)) + K.line(x.best.profitText + '.') :
         !n ? K.line('Target figures are not ready.', 'dim') :
