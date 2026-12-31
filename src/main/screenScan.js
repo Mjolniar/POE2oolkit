@@ -10,6 +10,8 @@ const path = require('path');
 const gearPlan = require('../gearPlan');
 const gemScan = require('../gemScan');
 const gemData = require('../gemData');
+const gemSockets = require('../gemSockets');
+const guideParts = require('../guideParts');
 const ledger = require('../ledger');
 const offerMatch = require('../offerMatch');
 const ritual = require('../ritual');
@@ -120,6 +122,18 @@ function makeScreenScan(d) {
   }
 
   const PANEL = /\bSUPPORT GEM CAPACITY\b/i;
+  // The skills panel: a strip on the left side as high as the screen. Its words are read again at up to two times the size.
+  const PANEL_WIDTH = 440 / 720;
+  let gemPictures = null;
+  async function readSockets(img, i) {
+    const size = img.getSize(), strip = cut(img, 0, 0, size.height * PANEL_WIDTH, size.height, { width: 100, height: 100 });
+    if (!strip) return null;
+    const own = strip.getSize(), big = enlarge(strip, 2, SIDE, SIDE), by = big.getSize().width / own.width;
+    keep('last-skills.png', strip.toPNG());
+    const words = screenRead.parseBoxes((await readText(big, path.join(os.tmpdir(), 'poe2-overlay-scan-' + i + '-skills-' + Date.now() + '.png'), true)) || '').map((w) => Object.assign({}, w, { x: w.x / by, y: w.y / by, w: w.w / by, h: w.h / by }));
+    if (!gemPictures) gemPictures = gemSockets.load(d.gemPictures);
+    return { bitmap: strip.toBitmap(), width: own.width, height: own.height, words };
+  }
   // Reads one half in an upper and a lower piece, each enlarged up to two times. Returns { text, panel }. A piece that is not read ends the scan.
   async function readHalf(img, i) {
     const size = img.getSize(), height = Math.min(size.height, Math.round(size.height / 2) + OVERLAP), texts = [];
@@ -134,7 +148,9 @@ function makeScreenScan(d) {
     keep('last-scan-p' + (i + 1) + '.jpg', img.resize({ width: Math.round(size.width / 2) }).toJPEG(70));
     if (texts.length < 2) throw new Error('Windows OCR: ' + lastError.split(/\r?\n/)[0].slice(0, 120));
     const all = texts.map((t) => t + '\n').join('');
-    return { text: all, panel, globe: panel || PANEL.test(all) ? await readGlobe(img, i) : '' };
+    let sockets = null;
+    if (PANEL.test(all)) try { sockets = await readSockets(img, i); } catch (e) { exitLog('Sockets of the skills panel not read ' + ((e && e.message) || e)); }
+    return { text: all, panel, sockets, globe: panel || PANEL.test(all) ? await readGlobe(img, i) : '' };
   }
 
   // The gems of the guide the player does not have yet, in the order of the stages. The optional ones come last.
@@ -189,6 +205,20 @@ function makeScreenScan(d) {
     return ritual.rate({ found, table, uniques: d.uniques(), tribute: ritual.tribute(text), altars: ritual.altars(text), divine: divine ? divine.value : 0 });
   }
 
+  // The support gems in the sockets of the skills on the panel. Returns { skills, rest, unread }: the skills that were read, those of the stage that are
+  // in hand and not on the screen, and the number of rows without a readable name. null when no row was found.
+  function takeSockets(i, s) {
+    const b = d.builds()[i], p = state().players[i], at = d.stageAt(i), ph = b.phases[at], supports = {};
+    for (const [skill, sups] of listed(b)) supports[skill] = [...new Set((supports[skill] || []).concat(sups || []))];
+    const r = gemSockets.read(s.bitmap, s.width, s.height, s.words, gemPictures, supports, [...new Set(Object.keys(supports).concat(Object.keys(gemData.GEMS.skills || {}).filter((n) => !/\[/.test(n))))], gemScan.findGems);
+    if (!r.found) return null;
+    const tierOf = (name) => { const x = (b.gemInfo || {})[name] || {}; return x.tier || x.level || 0; };
+    for (const x of r.rows) guideParts.setSockets(p, b, at, x, tierOf);
+    exitLog('Sockets read: ' + r.rows.map((x) => x.skill + ' ' + x.used + (x.on.length ? ' (' + x.on.join(', ') + ')' : '') + (x.open.length ? ' open: ' + x.open.join(', ') : '') + (x.other.length ? ' other: ' + x.other.map((n) => n[0] || '?').join(', ') : '')).join('; ') + (r.unread ? '; rows without a name: ' + r.unread : ''));
+    const seen = r.rows.map((x) => x.skill), rest = [...new Set((ph.gems || []).filter(([skill, sups]) => (sups || []).length && (p.gemsOwned || {})[skill] && !seen.includes(skill)).map(([skill]) => skill))];
+    return { skills: seen, rest, unread: r.unread };
+  }
+
   // The skills panel is open and has no gem of the guide: the skills on it.
   function skillsOnly(text, hits, seenOld) {
     if (hits.length || seenOld.length || !PANEL.test(text)) return '';
@@ -196,7 +226,7 @@ function makeScreenScan(d) {
     return 'Skills panel read. No gem of the guide on it' + (seen.length ? ': ' + seen.slice(0, 6).join(', ') : '') + '.';
   }
   // The text of one half goes to its player. While another character plays, nothing of it is saved. Returns the rewards to show or null.
-  function take(i, { text, panel, globe }, img) {
+  function take(i, { text, panel, sockets, globe }, img) {
     const p = state().players[i], other = d.otherPlays(), extra = [];
     const sheet = screenRead.readCharSheet(panel && panel.attrText ? text + '\n' + panel.attrText : text, panel ? panel.res : null, panel ? panel.attrs : null), hud = screenRead.readHud(text, { level: p.level });
     const read = !other && (sheet || hud.life || hud.mana) ? d.scanSheet(i, sheet, hud) : null;
@@ -213,6 +243,12 @@ function makeScreenScan(d) {
     }
     const seenOld = gemScan.findGems(text, gemsOf(i)).filter((name) => !hits.includes(name)); // before the new ones are ticked
     for (const name of hits) d.markGem(i, name);
+    let more = '';
+    if (sockets && !other) try {
+      const s = takeSockets(i, sockets);
+      if (s && s.skills.length) extra.push('sockets of ' + s.skills.join(', '));
+      if (s && s.rest.length) more = 'Not on the screen: ' + s.rest.join(', ') + '. Scroll the panel and scan again.';
+    } catch (e) { exitLog('Sockets of the skills panel not read ' + ((e && e.message) || e)); }
 
     let rune = null; // the Runeshape Combinations panel is open: each reward on it gets a price
     try { const table = d.runePrices(); if (table) rune = runeshape.read(text, table, d.uniques()); } catch (_) { /* no price for the rewards */ }
@@ -222,7 +258,7 @@ function makeScreenScan(d) {
       if (rune) extra.push('Ritual offers'); else if (ritual.isOpen(text)) extra.push('no Ritual offer: the pictures were not found');
     }
 
-    const notUsed = other ? other + ' plays now. Nothing of the scan is saved.' : skillsOnly(text, hits, seenOld) || (read && !sheet && read.refused.length ? 'Not used: ' + read.refused.join('; ') + '.' : '');
+    const notUsed = other ? other + ' plays now. Nothing of the scan is saved.' : more || skillsOnly(text, hits, seenOld) || (read && !sheet && read.refused.length ? 'Not used: ' + read.refused.join('; ') + '.' : '');
     d.send(i, 'toast', { text: scanText({ hits, seenOld, extra, notUsed }) });
     try {
       const attrs = panel && panel.attrText ? '\n--- attributes strip ---\n' + panel.attrText : '';

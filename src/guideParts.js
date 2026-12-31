@@ -11,6 +11,7 @@
 //                         of the Squire, [{ slot, label, name, held }], it stands in the result as it is
 //   squireGear(build)     { classes, bases }: item classes and base names of the gear of the Squire in every stage, for the loot filter
 const stageGear = require('./stageGear');
+const gemData = require('./gemData');
 const list = (v) => (Array.isArray(v) ? v : []);
 
 // ---------- passives ----------
@@ -142,7 +143,44 @@ function flipSocket(p, build, skill, support) {
   if (on) delete p.gemsIn[key]; else p.gemsIn[key] = true;
   if (marksOf(p, support).length) p.gemsOwned[support] = true; else delete p.gemsOwned[support];
 }
+// The skills of the stage that have this support. Without one in this stage: those of the last stage before it, else of the first one after it.
+function homesOf(build, idx, support) {
+  const at = build.phases.map((ph) => [...new Set((ph.gems || []).filter(([, sups]) => (sups || []).includes(support)).map(([s]) => s))]);
+  for (let k = Math.min(idx, at.length - 1); k >= 0; k--) if (at[k].length) return at[k];
+  return at.find((l) => l.length) || [];
+}
+// A support that is only known by its name gets marks for its sockets, when more than one skill of the guide has it. one: a single gem was seen. It
+// goes to the skill that had it first in the guide.
+function placeSupport(p, build, idx, support, one) {
+  const all = [...new Set(build.phases.flatMap((ph) => (ph.gems || []).filter(([, sups]) => (sups || []).includes(support)).map(([s]) => s)))];
+  if (all.length < 2 || marksOf(p, support).length || !((p.gemsOwned || {})[support])) return;
+  const homes = homesOf(build, idx, support), put = one ? [all.find((s) => homes.includes(s))] : homes;
+  p.gemsIn = Object.assign({}, p.gemsIn, Object.fromEntries(put.map((s) => [socketKey(s, support), true])));
+}
+// What a scan saw in the sockets of one skill. seen: { on, off, open, used, other } of src/gemSockets.js. The tiers of a support look the same: a marked or
+// owned one stays, else it is the one of this stage. Returns true when a mark changed.
+function setSockets(p, build, idx, seen, tierOf) {
+  const before = JSON.stringify([p.gemsIn || {}, p.gemsOwned || {}]), skill = seen.skill, base = (n) => n.replace(/ [IVX]+$/, ''), now = (build.phases[idx].gems || []).filter(([s]) => s === skill).flatMap(([, sups]) => sups || []);
+  const mark = (support, on) => { placeSupport(p, build, idx, support); if (inSocket(p, skill, support) !== on) flipSocket(p, build, skill, support); };
+  for (const name of [...new Set(seen.on.map(base))]) {
+    const tiers = seen.on.filter((n) => base(n) === name), pick = tiers.find((n) => marksOf(p, n).includes(socketKey(skill, n))) || tiers.find((n) => inSocket(p, skill, n)) || tiers.find((n) => now.includes(n)) || tiers.slice().sort((a, b) => tierOf(a) - tierOf(b))[0];
+    mark(pick, true);
+  }
+  for (const n of seen.off) mark(n, false);
+  p.socketsSeen = Object.assign({}, p.socketsSeen, { [skill]: { at: Date.now(), used: seen.used, other: seen.other } });
+  return JSON.stringify([p.gemsIn || {}, p.gemsOwned || {}]) !== before;
+}
 // The name alone counts again: every socket, or none.
 function clearSockets(p, support) { for (const k of marksOf(p, support)) delete p.gemsIn[k]; }
 
-module.exports = { marksOf, inSocket, flipSocket, clearSockets, unlistedJewels, furtherPlaces, setsOf, nodesOf, supportsOf, compare, gearOf, stageItems, setChange, mainSetOf, setsText, squireGear, bare, titleOf, runesOf };
+// Takes the skill of a shield out of each stage whose weapons have no shield: the character cannot have it then.
+function dropShieldSkills(build) {
+  const shield = (t) => /shield|buckler|targe/i.test(String(t || '')), ofShield = (name) => { const k = gemData.skillOf(name); return !!k && k.from === 'item' && (k.weapons || []).length > 0 && k.weapons.every(shield); };
+  for (const ph of build.phases || []) {
+    const hands = (ph.items || []).filter((x) => x && /^(?:weapon|offhand)/.test(x.slot));
+    if (hands.length && (ph.gems || []).some(([s]) => ofShield(s)) && !hands.some((x) => shield(x.cls) || shield(x.base) || shield(x.name) || x.unread)) ph.gems = ph.gems.filter(([s]) => !ofShield(s));
+  }
+  return build;
+}
+
+module.exports = { homesOf, placeSupport, setSockets, dropShieldSkills, marksOf, inSocket, flipSocket, clearSockets, unlistedJewels, furtherPlaces, setsOf, nodesOf, supportsOf, compare, gearOf, stageItems, setChange, mainSetOf, setsText, squireGear, bare, titleOf, runesOf };

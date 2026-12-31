@@ -388,7 +388,7 @@ function characterMoved(i, was) {
   for (const area of state.questAutoSaved) questAuto.add(area);
   lastField = null;
   lastTown = null;
-  appPlayer = i;
+  show(i);
   noUndo();
   exitLog('player ' + (i + 1) + ' is in the game');
   if (!logRead) return;
@@ -769,7 +769,7 @@ function onCtrl(down) {
 function wantedLine(card) {
   if (card.craft || card.notice || !card.key) return '';
   if (card.wanted == null) {
-    try { card.wanted = buildDemand.brief(card.key, { own: buildDemand.ownOf(BUILDS[0]) }); } catch (e) { card.wanted = ''; exitLog('builds of an item failed ' + ((e && e.message) || e)); }
+    try { card.wanted = buildDemand.brief(card.key, { own: buildDemand.ownOf(BUILDS[playsOrFirst()]) }); } catch (e) { card.wanted = ''; exitLog('builds of an item failed ' + ((e && e.message) || e)); }
   }
   return card.wanted;
 }
@@ -1979,7 +1979,7 @@ async function clearView(d) {
 const screenScan = makeScreenScan({
   tracker, execFile, desktopCapturer, exitLog, logDir: path.join(__dirname, 'logs'), ocrScript: path.join(__dirname, 'scripts', 'ocr.ps1'),
   state: () => state, builds: () => BUILDS, visibleCount: () => visibleCount(), playing: () => onePlays.now(), playsIn: (text) => onePlays.scanned(text), needsFor: (i) => needsFor(i), questView: () => questView(), otherPlays: () => plays.other,
-  scanSheet: (i, sheet, hud) => scanSheet(i, sheet, hud), markGem: (i, name) => markGem(i, name), runePrices: () => runePrices(), uniques: () => loadUniques(), offerPictures: path.join(__dirname, 'data', 'offer-pictures.json'),
+  scanSheet: (i, sheet, hud) => scanSheet(i, sheet, hud), markGem: (i, name) => markGem(i, name), runePrices: () => runePrices(), uniques: () => loadUniques(), offerPictures: path.join(__dirname, 'data', 'offer-pictures.json'), gemPictures: path.join(__dirname, 'data', 'gem-pictures.json'), stageAt: (i) => engine.phaseFor(BUILDS[i], state.players[i].level),
   send, cap: () => cap(), notePlay, gameDisplay, clearView, showRuneResult: (rune) => showRuneResult(rune), closeRune: () => { if (!runeWin || runeWin.isDestroyed()) return false; runeWin.destroy(); return true; },
   pushTrees: () => pushTrees(), saveState: () => saveState(), pushAll: () => pushAll(), startCapture: () => startGearCaptureIfNeeded()
 });
@@ -1991,6 +1991,7 @@ let gemPick = null; // { name, who: [player indexes], copy } when more than one 
 function markGem(i, name, copy) {
   const p = state.players[i];
   p.gemsOwned = Object.assign({}, p.gemsOwned, { [name]: true });
+  guideParts.placeSupport(p, BUILDS[i], engine.phaseFor(BUILDS[i], p.level), name, true);
   if (!copy) return;
   const old = (p.gemCopies || {})[name];
   if (copy.level) p.gemLevels = Object.assign({}, p.gemLevels, { [name]: copy.level });
@@ -2071,7 +2072,7 @@ function playerView(i) {
   for (const [slot, worn] of Object.entries(p.equipped || {})) eq[slot] = gearPlan.listOf(worn).map((it) => it.name);
   return {
     charName: logName(p), nameSeen: !!(p.nameSeen || p.follow), level: p.level, view: p.view == null ? null : p.view, ticks: p.ticks, equipped: eq,
-    taken: [...taken], ascTaken: [...(tracker.asc[i] || [])], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemsIn: p.gemsIn || {}, skillKeys: p.skillKeys || {}, gemLevels: p.gemLevels || {}, gemCopies: p.gemCopies || {},
+    taken: [...taken], ascTaken: [...(tracker.asc[i] || [])], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemsIn: p.gemsIn || {}, socketsSeen: p.socketsSeen || {}, skillKeys: p.skillKeys || {}, gemLevels: p.gemLevels || {}, gemCopies: p.gemCopies || {},
     pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), worn: wornView(i), sheet: p.sheet || null, supportCap: p.supportCap || null, attrNeed: p.attrNeed || {}, resExtra: p.resExtra || {},
     treePoints: p.treePoints ? buildSteps.openPoints(p.treePoints, taken.size, p.level) : null, resFix: resFix(i, true),
     ...(BUILDS[i] && setsOpen(i) && guideParts.mainSetOf(liveStage(i)) ? { setMove: guideParts.setsText(liveStage(i)) } : null) // the main weapons go to the other set
@@ -2340,7 +2341,10 @@ function toolClosed(name) {
   appPush.dirty('nav');
   if (pageFaults.size) pushAll();
 }
-let appPlayer = 0; // the player the main window shows
+let appPlayer = 0; // the player the main window shows. Saved as setup.shown: a restart opens on the same one
+const show = (i) => { appPlayer = i; state.setup.shown = i; };
+// The player of the last run. A file without one: the player in the game.
+const showLast = () => { const n = state.setup.shown == null ? onePlays.now() : +state.setup.shown; appPlayer = n === 1 ? 1 : 0; };
 const whoShown = () => Math.max(0, Math.min(BUILDS.length - 1, appPlayer));
 let openCheckId = 0; // the open row of the check list
 const checkFilter = { find: '', day: '', cls: '', todo: '', all: false }; // the search of the check list
@@ -2625,6 +2629,7 @@ function wornItem(item) {
   else if (choose) gearCard(item.name, 'It fits both weapon sets. Not saved. Press the button of its set in the app.', REFUSED_MS);
   return { rule: r.rule, kind: r.kind, ask: r.ask, changes: r.changes.map((x) => ({ slot: x.slot, label: x.label, text: x.text, sure: x.sure })) };
 }
+const playsOrFirst = () => Math.max(0, onePlays.now()); // the player in the game, the first one with two people on one screen
 const handName = (i, place) => character.labelOf(place, BUILDS[i], liveStage(i));
 function wornView(i) {
   const c = charOf(i), b = BUILDS[i], stage = liveStage(i);
@@ -2788,22 +2793,22 @@ function readClipboardInner(manual, given) {
   lastItem = item;
   const results = BUILDS.map((b, i) => judgeItem(item, i));
   try {
-    const r0 = results[0] || {};
+    const r0 = results[playsOrFirst()] || {};
     cap().item(text, [item.itemClass, item.rarity, r0.slotLabel ? 'slot ' + r0.slotLabel : '', r0.verdict ? 'overlay verdict ' + r0.verdict : ''].filter(Boolean).join(' | '));
   } catch (_) { /* the log is not written */ }
   lastEval = { at: Date.now(), name: item.name, base: item.base, rarity: item.rarity, itemClass: item.itemClass, results, worn };
   BUILDS.forEach((_, i) => send(i, 'item'));
   cardJudged();
-  askWorn(item, results[0], worn, text);
+  askWorn(item, playsOrFirst(), results[playsOrFirst()], worn, text);
 }
 // A copy with Ctrl+C that no rule could place: the message of the main window has the button that saves it as worn. A copy of the price
-// check key is a question for the price.
-function askWorn(item, r, worn, text) {
+// check key is a question for the price. i: the player in the game. pid: the button saves for that one, whichever is on the page.
+function askWorn(item, i, r, worn, text) {
   if (!worn || !worn.ask || !r || !r.place || r.isWorn || (text === keyCopy.text && Date.now() - keyCopy.at < 3000)) return;
   // A weapon with more than one place: one button for each.
-  if (r.places && character.HANDS.includes(r.place)) { send(0, 'toast', { text: item.name + ' copied. Wearing this in:', acts: r.places.map((x) => ({ type: 'equip', label: x.label + ', ' + (x.name || 'empty'), slot: x.slot, name: item.name })), ms: 12000 }); return; }
-  const old = charOf(0).slots[r.place];
-  send(0, 'toast', { text: item.name + ' copied. ' + handName(0, r.place) + ' now: ' + (old ? old.name : 'nothing saved') + '.', act: { type: 'equip', label: 'Wearing this', slot: r.place, name: item.name }, ms: 12000 });
+  if (r.places && character.HANDS.includes(r.place)) { send(i, 'toast', { text: item.name + ' copied. Wearing this in:', acts: r.places.map((x) => ({ type: 'equip', pid: i, label: x.label + ', ' + (x.name || 'empty'), slot: x.slot, name: item.name })), ms: 12000 }); return; }
+  const old = charOf(i).slots[r.place];
+  send(i, 'toast', { text: item.name + ' copied. ' + handName(i, r.place) + ' now: ' + (old ? old.name : 'nothing saved') + '.', act: { type: 'equip', pid: i, label: 'Wearing this', slot: r.place, name: item.name }, ms: 12000 });
 }
 
 // ---------- events of the game log ----------
@@ -2976,7 +2981,7 @@ const actions = makeActions({
   openSlotSearch, openNextPiece, openStepSearch, pushTrees, captureStart, captureStop, captureSlot, captureSet, setPlace: (at) => { appPlace = at; }, charOf, setChar, liveStage, stageMoved, guideSetting, setOwnStage, openFlaskSearch, markGem: (i, name) => markGem(i, name, gemPick && gemPick.name === name ? gemPick.copy : null), scanGems: (from) => scanGems(from), readClipboard: () => readClipboardOnce(true),
   // The copied item against the worn gear of now, for both players.
   judgeAgain: () => { lastEval = Object.assign({}, lastEval, { results: BUILDS.map((b, i) => judgeItem(lastItem, i)) }); BUILDS.forEach((_, i) => send(i, 'item')); },
-  setPlayer: (i) => { appPlayer = i; onePlays.shown(i); pushAll(); }, setBeside, playsNow: (i) => { onePlays.level(i); pushAll(); }, openTree, reloadPage, toggleCraft, toggleTrees, closeWindow: () => closeToTray(), closeStay: () => endNote(), quit: () => app.quit(),
+  setPlayer: (i) => { show(i); onePlays.shown(i); saveState(); pushAll(); }, setBeside, playsNow: (i) => { onePlays.level(i); pushAll(); }, openTree, reloadPage, toggleCraft, toggleTrees, closeWindow: () => closeToTray(), closeStay: () => endNote(), quit: () => app.quit(),
   priceOn, setPriceOn, copyKeyOn, setCopyKey, stashOn, setStashOn, sellOn, setSellOn, showCheck: (id, on) => { openCheckId = !on && checks.idOf(openCheckId) === id ? 0 : id; appPush.dirty('prices'); }, tickOf: (i, key) => appSections.tickOf(i, key),
   findChecks: (o) => { Object.assign(checkFilter, o); appPush.dirty('prices'); }, ownListings, waitKey,
   findIndex: (t) => { listingIndex.find(t); appPush.dirty('prices'); }, // listing index 14
@@ -3013,14 +3018,17 @@ function nextOf(i, step, wide) {
   const p = state.players[i], b = BUILDS[i], own = p.nextPiece || {}, needs = needsFor(i), G = gearView(i), o = { league: uiState().league, build: b, phase: liveStage(i), level: p.level, needs, max: own.max || nextPiece.START.max, cur: own.cur || nextPiece.START.cur, table: loadStackTable() };
   const itemOf = (r) => { const l = gearPlan.listOf((p.equipped || {})[r.slot]); return (r.slot === 'ring' ? l[placesIn(i, 'ring').indexOf(r.idx)] : l[0]) || null; };
   const { list, stay } = nextPiece.look(Object.assign({ rows: G.rows.map((r) => Object.assign({}, r, { item: r.name ? itemOf(r) : null })) }, o)), n = nextPiece.next(list, own.done, p.level), x = wide ? list.find((y) => y.key === own.key) : n.at;
-  if (!x) return { max: o.max, cur: o.cur, at: null, stay };
+  // The slot of the last search: its place, and the piece that was saved in it since.
+  const sought = own.key && (own.done || {})[own.key], row = sought && G.rows.find((r) => r.slot + ':' + (r.idx || 0) === own.key.replace(/:u$/, '')), now = (row && row.name) || '';
+  const last = row ? { last: own.last || '', place: MANY.includes(row.slot) ? row.slot + ((row.idx || 0) + 1) : character.rowPlace(row.slot, character.slotStates(charOf(i), b, liveStage(i))), got: now && now !== sought.worn ? now : '' } : { last: (own.key && own.last) || '', place: '', got: '' };
+  if (!x) return Object.assign({ max: o.max, cur: o.cur, at: null, stay }, last);
   const s = x.unique ? nextPiece.priced(slotSearch(i, x.slot, x.idx, needs), o) : nextPiece.search(Object.assign({ row: x.row, wide }, o));
   if (step && s && !wide) {
     const done = n.again ? {} : Object.assign({}, own.done);
     done[x.key] = { worn: x.worn, level: p.level || 0 };
     p.nextPiece = Object.assign({}, own, { done, key: x.key, wide: !x.unique && nextPiece.search(Object.assign({ row: x.row, wide: true }, o)).url !== s.url, last: x.label + (x.unique ? ', ' + x.unique : '') });
   }
-  return { max: o.max, cur: o.cur, at: { label: x.label, worn: x.worn, unique: x.unique || '' }, left: n.again ? list.length : n.left, of: list.length, last: (own.key && own.last) || '', wider: !!own.wide && list.some((y) => y.key === own.key), stay, asks: (s && s.asks) || [], warn: (s && s.warn) || '', search: s };
+  return Object.assign(last, { max: o.max, cur: o.cur, at: { label: x.label, worn: x.worn, unique: x.unique || '' }, left: n.again ? list.length : n.left, of: list.length, wider: !!own.wide && list.some((y) => y.key === own.key), stay, asks: (s && s.asks) || [], warn: (s && s.warn) || '', search: s });
 }
 function nextView(i) { try { const x = nextOf(i); delete x.search; return x; } catch (e) { exitLog('next piece failed ' + ((e && e.stack) || e)); return null; } }
 function openNextPiece(i, wide) {
@@ -3187,6 +3195,7 @@ app.whenReady().then(() => {
   if (treeError) exitLog('passive tree data not read: ' + treeError);
   loadPageCache();
   rebuildBuilds();
+  showLast();
   recentView();
   makeTray();
   if (buildMissing()) readSavedLinks();
@@ -3275,7 +3284,7 @@ function keepRanges(urls) {
 // ---------- ready-made builds (folder builds/, src/readyBuilds.js) ----------
 const ready = require('./src/readyBuilds').open();
 // The facts of the build data come from the guide as it is loaded, before enrichBuild. char: the character with the typed settings of this guide.
-function withFacts(b, char) { b.classBase = TREE_INDEX.classBase[b.className] || [0, 0, 0]; guideSettings.use(b, char); return engine.enrichBuild(b, BUILD_DATA); }
+function withFacts(b, char) { b.classBase = TREE_INDEX.classBase[b.className] || [0, 0, 0]; guideSettings.use(b, char); return engine.enrichBuild(guideParts.dropShieldSkills(b), BUILD_DATA); }
 function presetBuild(i, key, char) {
   const b = ready.read(key);
   if (!b) return null;
@@ -3397,6 +3406,7 @@ function rebuildBuilds() {
     carryNames(state.players[i], b.renamed);
     BUILDS.push(withStage(i, readyBuild(b)));
     const p = state.players[i], was = shown[i];
+    for (const name of Object.keys(p.gemsOwned || {})) guideParts.placeSupport(p, b, engine.phaseFor(b, p.level), name); // a tick without a socket
     if (was && b.urls && was.urls === b.urls.join('|') && p.view != null) { const at = b.phases.findIndex((ph) => engine.stageKey(ph) === was.key); if (at >= 0) p.view = at; else delete p.view; }
     if (!b.missing && !b.preset) try { keepRanges(b.urls); } catch (e) { exitLog('levels of the stages not stored: ' + ((e && e.message) || e)); }
   });
@@ -3922,7 +3932,7 @@ function toggleCraft() { if (EDITION.craft) appPages.toggle('craft'); }
 // ---------- Build setup (src/main/setupWindow.js) ----------
 const setupWindow = makeSetupWindow({
   BrowserWindow, background: DASH_BG, icon: APP_ICON, webPrefs, hasMain: () => !!dashWin, quit: () => { if (!loadingPages) app.quit(); }, handleApp, state: () => state, isStored, noLink, needPages, buildFor, hasBuild,
-  captureStop, saveSnap, rememberLinks, snapFor, loadSnap, typedLevels, setCharName, saveState: () => saveState(), relayout, characterBack, pushAll, readBehind
+  captureStop, onePlayer: () => onePlays.level(0), saveSnap, rememberLinks, snapFor, loadSnap, typedLevels, setCharName, saveState: () => saveState(), relayout, characterBack, pushAll, readBehind
 });
 const { openSetup, showSetup } = setupWindow;
 const setupShown = () => { const w = setupWindow.win(); return !!w && !w.isDestroyed(); };

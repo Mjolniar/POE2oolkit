@@ -11,7 +11,7 @@ const scanFit = require('../scanFit');
 const LISTED = 15; // links in the menu
 // Fields of a character that are there only when they were read or typed: name link, picked stage, Gear tab entries, the
 // screen scans, pins, endgame ticks and the flask note.
-const CHAR_FIELDS = ['treePins', 'mainSet', 'treeUnpin', 'treeNodeAttr', 'treeNodeAt', 'treeRoute', 'gemLevels', 'gemCopies', 'gemsIn', 'skillKeys', 'nameSeen', 'follow', 'follows', 'before', 'view', 'ownStage', 'attrNeed', 'resExtra', 'sheet', 'supportCap', 'nextPiece', 'spirit', 'treePoints', 'pins', 'endgame', 'flaskAck'];
+const CHAR_FIELDS = ['treePins', 'mainSet', 'treeUnpin', 'treeNodeAttr', 'treeNodeAt', 'treeRoute', 'gemLevels', 'gemCopies', 'gemsIn', 'socketsSeen', 'skillKeys', 'nameSeen', 'follow', 'follows', 'before', 'view', 'ownStage', 'attrNeed', 'resExtra', 'sheet', 'supportCap', 'nextPiece', 'spirit', 'treePoints', 'pins', 'endgame', 'flaskAck'];
 const PRESET = 'preset:', LINKS = 'urls:', SAVED = 'saved:';
 
 const snapKeyOf = (choice) => (choice && choice.preset ? PRESET + choice.preset : LINKS + ((choice && choice.urls) || []).join('|'));

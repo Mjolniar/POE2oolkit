@@ -13,6 +13,7 @@ Path of Exile 2, its names, texts and game data belong to Grinding Gear Games. T
 | [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) | Check of the trade stat ids, form of a copied skill gem | MIT, Copyright (c) 2020 Alexander Drozdov. Text: `data/EXILED-EXCHANGE-2-LICENSE.txt` |
 | [RePoE](https://github.com/repoe-fork/poe2) | Export of the game data: modifiers, bases, essences, skill types | Data of Grinding Gear Games |
 | Item pictures (`data/offer-pictures.json`) | Colour samples of 12 x 12 points for each cell of an item, to recognize Ritual offers. The pictures of the price lists of poe.ninja are the source | Pictures of Grinding Gear Games |
+| Support gem pictures (`data/gem-pictures.json`) | Grey samples of 32 x 32 points for each support gem, to recognize the sockets of the skills panel. The export of the game files at https://github.com/repoe-fork/poe2 is the source | Pictures of Grinding Gear Games |
 | [Passive tree export](https://github.com/grindinggear/poe2-skilltree-export) | Passive tree (`data/tree.js`, `data/tree-index.json`) | Data of Grinding Gear Games |
 
 ## Sources of facts

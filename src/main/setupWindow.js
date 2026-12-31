@@ -84,7 +84,8 @@ function makeSetupWindow(d) {
     d.captureStop('Gear capture stopped. Build setup was saved.', true);
     const changed = pair.filter((k) => snapKeyOf(prev[k]) !== snapKeyOf(next[k])), other = changed.filter((k) => !sameBuild(prev[k], next[k]));
     for (const k of other) if (d.hasBuild(prev[k])) d.saveSnap(k);
-    state.setup = { count, players: next };
+    if (count === 1) d.onePlayer(); // the quests of player 1 come back
+    state.setup = Object.assign({}, state.setup, { count, players: next }); // the player in the game and the one on the page stay
     for (const k of changed) if (builds[k] && next[k].urls.length) d.rememberLinks(builds[k], next[k].urls);
     for (const k of other) if (d.hasBuild(prev[k]) || d.snapFor(next[k])) d.loadSnap(k);
     // The page sends the name it was given back. After a change of the build that name belongs to the old character.

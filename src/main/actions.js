@@ -38,6 +38,7 @@ function makeActions(d) {
   // A report on the user's own listings: the module stores it, then the page is drawn.
   const report = (run) => plain((a) => { if (run(a)) d.pushAll(); }, (a) => +a.id > 0);
   const phaseOf = (i, level) => engine.phaseFor(BUILDS[i], level);
+  const place = (i, p, name) => guideParts.placeSupport(p, BUILDS[i], engine.phaseFor(BUILDS[i], p.level), name);
   const store = (p, key) => { p[key] = Object.assign({}, p[key] || {}); return p[key]; };
   // The copied item is judged again after a change of the worn gear.
   const again = () => { if (d.lastItem() && d.lastEval()) d.judgeAgain(); };
@@ -204,8 +205,8 @@ function makeActions(d) {
       players.forEach((n) => d.markGem(n, pick.name));
       d.gemPick = null;
     }),
-    gemsBulk: saved((a, i, p) => { for (const name of [].concat(Array.isArray(a.names) ? a.names : []).slice(0, 80)) guideParts.clearSockets(p, String(name)); p.gemsOwned = { ...p.gemsOwned, ...Object.fromEntries([].concat(Array.isArray(a.names) ? a.names : []).slice(0, 80).map((name) => [String(name), true])) }; }),
-    gemOwned: saved((a, i, p) => { p.gemsOwned = p.gemsOwned || {}; if (guideParts.marksOf(p, a.name).length) { guideParts.clearSockets(p, a.name); if (!a.off) { p.gemsOwned[a.name] = true; return; } } flip(p.gemsOwned, a.name); }, (a) => !!a.name),
+    gemsBulk: saved((a, i, p) => { for (const name of [].concat(Array.isArray(a.names) ? a.names : []).slice(0, 80)) guideParts.clearSockets(p, String(name)); p.gemsOwned = { ...p.gemsOwned, ...Object.fromEntries([].concat(Array.isArray(a.names) ? a.names : []).slice(0, 80).map((name) => [String(name), true])) }; for (const name of [].concat(Array.isArray(a.names) ? a.names : []).slice(0, 80)) place(i, p, String(name)); }),
+    gemOwned: saved((a, i, p) => { p.gemsOwned = p.gemsOwned || {}; if (guideParts.marksOf(p, a.name).length) { guideParts.clearSockets(p, a.name); if (!a.off) { p.gemsOwned[a.name] = true; place(i, p, a.name); return; } } flip(p.gemsOwned, a.name); place(i, p, a.name); }, (a) => !!a.name),
     // The place of a skill on the skill bar, 0 for no key. Another skill with that place gets the next free one.
     skillKey: saved((a, i, p) => { const n = +a.slot; p.skillKeys = Object.assign(Object.fromEntries(Object.entries(p.skillKeys || {}).filter(([s, k]) => s !== a.skill && (!n || +k !== n))), { [a.skill]: n }); }, (a, i) => /^(\d|1[0-3])$/.test(String(a.slot)) && BUILDS[i].phases.some((ph) => (ph.gems || []).some(([s]) => s === a.skill))),
     skillKeysReset: saved((a, i, p) => { delete p.skillKeys; }),
