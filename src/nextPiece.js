@@ -8,9 +8,8 @@ const G = gearPlan.parts, ATTR = ['str', 'dex', 'int'], ELE = ['fire', 'cold', '
 
 const SLOTS = ['weapon', 'offhand', 'quiver', 'helmet', 'body', 'gloves', 'boots', 'belt', 'amulet', 'ring'];
 const MOST = 8;        // lines a search looks at
-const ROOM = 12;       // filters of a search without a login: stat filters, site filters and one for each count group. Of 137 craft searches since 2026-12-30 all up to 12 passed, all over 12 were refused
+const ROOM = require('./craftSize').LIMIT; // the size of a search without a login. The search has one count group, so it counts 1
 const LINES = 4;       // lines a search has room for, at least
-const NEED_REQ = (level) => level * 2 + 10; // no armour piece of a level asks for more of an attribute: the highest of 97 copied pieces was 2 x level - 1
 const ON = 0.25, RARE = 0.1; // the part of the listings with a certain line, and with a skill level or Spirit (estimates, for the number of lines alone)
 const LEAST = 0.12;    // a line worth less than this part of the best one is left out
 const SHORT = 3;       // the worth of a point of a resistance or an attribute the character is short of, as in power() of gearPlan.js
@@ -169,8 +168,7 @@ function search(o) {
     if (min > 0 && G.defProps(build).includes(prop)) { ef[field] = { min }; asks.push(prop + ' ' + min + ' or more'); }
   }
   // The attributes that can matter: a ring, an amulet and a belt ask for none, a low piece for few.
-  const req = G.reqFilters(o.needs, slot, worn, L.kind === 'weapon', o.level, false), rf = req.filters, free = ['ring', 'amulet', 'belt'].includes(slot);
-  for (const k of ATTR) if (rf[k] && (free || (L.kind !== 'weapon' && o.level && rf[k].max >= NEED_REQ(o.level)))) delete rf[k];
+  const req = G.reqFilters(o.needs, slot, worn, L.kind === 'weapon', o.level, false), rf = req.filters; // reqFilters leaves out the limits that hide no listing
   const site = () => 3 + Object.keys(rf).length + Object.keys(ef).length + must.length + 1; // 3: category, rarity, price. 1: the count group
   if (!L.hits) {
     for (const k of Object.keys(ef)) if (k !== 'spirit' && ROOM - site() < LINES) { delete ef[k]; asks.splice(asks.findIndex((t) => t.startsWith(DEF_NAME(k))), 1); }

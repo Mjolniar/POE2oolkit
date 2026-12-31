@@ -11,6 +11,7 @@ const tradeLink = require('./tradeLink');
 const itemText = require('./itemText');
 const ledger = require('./ledger');
 const canUse = require('./canUse');
+const craftSize = require('./craftSize'); // the size of a trade search
 const swapScore = require('./swapScore');
 const scanFit = require('./scanFit');
 const gemData = require('./gemData');
@@ -1094,22 +1095,26 @@ function pieceSearch(o) {
   if (!row) return null;
   const { slot, label } = row, guide = row.piece.from === 'guide', worn = ((wornFor([row], withOther(o.equipped, o.other), build).get(row) || [])[0] || {}).x || null, piece = guide ? Object.assign({}, row.piece, { pick: orderedLines(row.piece, lineGains(row.piece, slot, C, o.needs, worn, 0), build).show }) : row.piece, level = o.level && (guide || stageGear.itemsOf(phase)) ? stageGear.levelAt(phase, o.level, isFirst(build, phase)) : o.level;
   const cat = (row.piece.cls && categoryOfClass(row.piece.cls, slot)) || categoryAt(build, slot, worn, phase), query = { status: { option: 'securable' }, stats: [], filters: {} }, tf = cat ? { category: { option: cat } } : {};
-  const done = (text, asks) => {
+  const site = () => {
     if (Object.keys(tf).length) query.filters.type_filters = { filters: tf };
     const req = reqFilters(o.needs, slot, worn, WEAPON_SLOTS.has(slot), level, !!query.name);
     if (Object.keys(req.filters).length) query.filters.req_filters = { filters: req.filters };
+    return req;
+  };
+  const done = (text, asks) => {
+    const req = site();
     const body = { query, sort: { price: 'asc' } };
     return { url: tradeLink.urlFor(o.league, body), text, body, asks: req.text ? (asks || []).concat(req.text) : asks };
   };
   if (!piece.pick.length && !piece.uniques.length) { query.type = piece.base.name || piece.base.guide; query.stats.push({ type: 'and', filters: [] }); return done(label + ', ' + query.type, [query.type]); }
   if (!piece.pick.length) { const text = nameWith(piece.uniques[0], piece.keys); uniqueQuery(query, piece.uniques[0], piece.keys); return done(label + ', ' + text, [text]); }
   tf.rarity = { option: 'nonunique' };
-  const and = [], either = [], some = [], used = new Set(), asks = [], more = [];
+  const and = [], either = [], some = [], used = new Set(), asks = [], more = [], per = []; // per: the filters of each line of more
   if (piece.grant) { query.type = piece.base.name; asks.push(piece.base.name + ' (grants ' + piece.grant + ')'); }
   const ele = guide ? piece.pick.filter((l) => /^res_(fire|cold|lightning)$/.test(l.parts[0].key) && l.parts[0].stats.length === 1 && l.parts[0].low) : [];
   if (ele.length > 1) {
     const min = round(ele.reduce((n, l) => n + l.parts[0].low, 0)), text = list3(ele.map((l) => l.parts[0].key.slice(4)), 'and') + ' resistance ' + min + '% in total', f = { id: STAT_ID.res_ele, value: { min } };
-    if (ele.some((l) => l.must)) { and.push(f); asks.push(up1(text)); } else { some.push(f); more.push(up1(text)); }
+    if (ele.some((l) => l.must)) { and.push(f); asks.push(up1(text)); } else { some.push(f); more.push(up1(text)); per.push(1); }
   }
   for (const l of piece.pick) {
     if (ele.length > 1 && ele.includes(l)) continue;
@@ -1118,7 +1123,7 @@ function pieceSearch(o) {
     list.forEach((f) => used.add(f.id));
     const twice = either.find((g) => g.text === l.text); // a choice that stands twice: two of its lines
     if (l.must && twice) { twice.value.min++; asks.push(lineText(l)); continue; }
-    if (!l.must) { some.push(...list); more.push(lineText(l)); continue; }
+    if (!l.must) { some.push(...list); more.push(lineText(l)); per.push(list.length); continue; }
     asks.push(lineText(l));
     if (list.length === 1) and.push(list[0]); else if (list.length) either.push({ type: 'count', value: { min: 1 }, filters: list, text: l.text });
   }
@@ -1128,9 +1133,15 @@ function pieceSearch(o) {
     if (d) asks.push('Damage per second ' + ef.dps.min + ' or more');
     if (aps) asks.push('Attacks per second ' + aps.toFixed(2) + ' or more');
   }
+  // Over the size the trade site takes: the lines of least use stand last.
+  site();
+  const whole = more.length, big = () => craftSize.sizeOf({ query: { stats: [{ type: 'and', filters: and }, ...either, { type: 'count', filters: some }], filters: query.filters } }) > craftSize.LIMIT, unread = [];
+  while (more.length && (big() || (more.length < whole && more.length < 2))) { const k = per.pop(); if (k) some.splice(-k); more.pop(); }
+  while (either.length && big()) { const g = either.pop(), l = piece.pick.find((x) => x.text === g.text), i = l ? asks.indexOf(lineText(l)) : -1; if (i >= 0) unread.push(...asks.splice(i, 1)); }
   const need = Math.min(Math.ceil(more.length * (guide ? 0.6 : 0.5)), some.length);
   query.stats.push({ type: 'and', filters: and }, ...either.map(({ text, ...g }) => g));
   if (need) { query.stats.push({ type: 'count', value: { min: need }, filters: some }); asks.push(more.length > need ? need + ' of these: ' + more.join(', ') : more.join(', ')); }
+  if (unread.length) asks.push('Look for it on the item: ' + unread.join(', '));
   return done(label + ', ' + asks.join(', '), asks);
 }
 const up1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -1688,9 +1699,8 @@ function thinned(took, cls, level, named) {
   if (!(level > 0 && level < LEVELS)) return null;
   const firm = took.filter((x) => FIRM.test(x.key)), soft = took.filter((x) => !firm.includes(x)), part = (l) => l.map((x) => shareOf(x, cls, level)), base = part(firm).reduce((t, p) => t * p, named ? NAMED_PART : 1), of = part(soft);
   if (soft.length < 2 || base * shareWith(of, soft.length) >= ENOUGH) return null;
-  let n = soft.length - 1;
-  while (n > 1 && base * shareWith(of, n) < ENOUGH) n--;
-  return { n, soft };
+  const count = (list) => { const p = part(list); let n = Math.min(list.length, soft.length - 1); while (n > 1 && base * shareWith(p, n) < ENOUGH) n--; return n; };
+  return { n: count(soft), soft, count };
 }
 const heaviest = (stats, build) => Object.entries(stats).map(([k, v]) => [k, v, weightOf(build, k) * v]).filter((x) => x[2] > 0).sort((x, y) => y[2] - x[2]); // [[key, value, weight]]
 // The trade category of an item class of the guide.
@@ -1722,10 +1732,12 @@ function searchPlace(build, phase, o, slot, worn) {
 const idOf = (key, own) => (/^pseudo\./.test(STAT_ID[key] || '') || !own[key] ? [STAT_ID[key]].filter(Boolean) : own[key]);
 // The most a search asks of a line the row names: the lowest roll of the best tier at this level. Infinity: the tiers are not known.
 const REQ_MOST = 200; // no item asks for more of an attribute
+const NO_REQ = /^(?:ring|amulet|belt|quiver|jewel)/; // no copied piece of these classes asks for an attribute (more than 590 pieces)
+const reqTop = (level) => level * 2 + 10; // no armour piece of a level asks for more of an attribute: the highest of 97 copied pieces was 2 x level - 1
 // What the character can equip, as filters of the trade site: its level and its attributes without the piece that comes off. text: the attributes as a line.
 // named: the search is for one unique. Its requirements are fixed, so they are named and hide no listing.
 function reqFilters(needs, slot, worn, weapon, level, named) {
-  const lim = canUse.itemLimits(needs, slot, worn, weapon), keys = lim ? ATTR.filter((k) => lim[k] != null && lim[k] < REQ_MOST) : [];
+  const lim = canUse.itemLimits(needs, slot, worn, weapon), keys = lim && !NO_REQ.test(slot) ? ATTR.filter((k) => lim[k] != null && lim[k] < REQ_MOST && !(level && !weapon && !named && lim[k] >= reqTop(level))) : [];
   return { filters: Object.assign(level ? { lvl: { max: level } } : {}, named ? null : Object.fromEntries(keys.map((k) => [k, { max: lim[k] }]))), text: keys.length ? (named ? 'Not in the search: the character can equip ' : 'Requirements up to ') + keys.map((k) => labelOf(k) + ' ' + lim[k]).join(', ') : '' };
 }
 const reachMaps = new Map();
@@ -1778,13 +1790,19 @@ function search(o) {
   // The part of an attribute of the worn piece that the search does not ask for.
   const less = (k, has, ask) => { if (has - Math.max(0, ask) >= 10) warns.push('The worn piece gives ' + round(has) + ' ' + labelOf(k) + ', the search asks for ' + Math.max(0, ask) + '. A gem the guide does not name is not counted'); };
   const query = { status: { option: 'securable' }, stats: [], filters: {} };
-  const done = (text) => {
+  const site = () => { // the filters of every search: class, rarity, level, attributes
     const tf = {};
     if (cat) tf.category = { option: cat };
     if (!query.name) tf.rarity = { option: 'nonunique' };
     if (Object.keys(tf).length) query.filters.type_filters = { filters: tf };
     const req = reqFilters(needs, slot, worn, WEAPON_SLOTS.has(kind), level, !!query.name);
     if (Object.keys(req.filters).length) query.filters.req_filters = { filters: req.filters };
+    return req;
+  };
+  const tooBig = (stats) => craftSize.sizeOf({ query: { stats, filters: query.filters } }) > craftSize.LIMIT, unread = []; // unread: lines the search has no room for
+  const done = (text) => {
+    const req = site();
+    if (unread.length) warns.push('No room in the search. Look for it on the item: ' + unread.join(', '));
     const body = { query, sort: { price: 'asc' } }, warn = warns.join('. ') || null;
     return { url: tradeLink.urlFor(o.league, body), text: text + (warn ? '. ' + warn : ''), body, asks: asks.concat(level ? 'Level ' + level + ' or lower' : [], req.text || []), warn, none };
   };
@@ -1827,16 +1845,20 @@ function search(o) {
     query.stats.push({ type: 'and', filters }, ...groups);
     // A build with the lines of its profile: two of them, at a part of the lowest roll worth a buy.
     if (at ? !d : byProfile(build)) {
-      const some = [], mark = asks.length, n = said.length;
-      for (const [k, v] of heaviest(w.stats, build).slice(0, 5)) for (const [j, min] of k === 'lvl_skill' ? Object.entries(w.levels).map(([x, y]) => [x, Math.max(1, y - 1)]) : [[k, partial(v)]]) if (!used.has(j)) { const ids = idOf(j, own); used.add(j); ids.forEach((id) => some.push({ id, value: { min } })); if (ids.length) say(labelOf(j).toLowerCase(), min); }
-      const min = Math.min(2, asks.length - mark);
+      const some = [], per = [], mark = asks.length, n = said.length; // per: the filters of each line
+      for (const [k, v] of heaviest(w.stats, build).slice(0, 5)) for (const [j, min] of k === 'lvl_skill' ? Object.entries(w.levels).map(([x, y]) => [x, Math.max(1, y - 1)]) : [[k, partial(v)]]) if (!used.has(j)) { const ids = idOf(j, own); used.add(j); ids.forEach((id) => some.push({ id, value: { min } })); if (ids.length) { say(labelOf(j).toLowerCase(), min); per.push(ids.length); } }
+      site();
+      const whole = per.length;
+      while (per.length && (tooBig(query.stats.concat({ type: 'count', filters: some })) || (per.length < whole && per.length < 2))) { some.splice(-per.pop()); asks.pop(); said.pop(); } // the heaviest stand first
+      const min = Math.min(per.length < whole ? per.length - 1 : 2, 2, asks.length - mark);
       if (min) { query.stats.push({ type: 'count', value: { min }, filters: some }); if (asks.length - mark > min) { asks.splice(mark, asks.length, min + ' of these: ' + asks.slice(mark).join(', ')); said.splice(n, said.length, min + ' of: ' + said.slice(n).join(', ')); } }
     }
     // Skill levels of the worn weapon are worth damage. A weapon with none has to make up for them.
     if (d && C && lv) said.push('a weapon without the +' + lv + ' skill levels needs damage per second ' + Math.ceil(d.at20 * swapScore.levelWorth(C, lv)) + '+ (estimate)');
     return done(said.length ? 'Search: ' + said.join(', ') : 'Search: the weapon class of the build');
   }
-  const must = keyFilters.slice(), some = [], took = [], free = []; // took and free: what stands in must and in some, for the limit of the suffixes
+  const must = keyFilters.slice(), some = [], took = [], free = [], loose = []; // loose: the lines of some, { key, min, n: filters }
+  // took and free: what stands in must and in some, for the limit of the suffixes
   const used = new Set(must.map((f) => f.id)), sides = sidesOf((at && at.cls) || (worn && worn.itemClass) || PIECE_CLASS[slot]), ofSuffix = (key) => sides.get(key === 'res_ele' ? 'res_fire' : key) === 's'; // an empty hand with no place in the stage has no class: no line counts as a suffix there
   const ws = worn ? itemStats(worn, build).stats : {};
   const wf = fold(ws, asSlot(slot, worn), build), wb = worn ? bareStats(worn, build) : {}, bf = fold(wb, asSlot(slot, worn), build); // wb and bf: without the catalyst
@@ -1852,7 +1874,7 @@ function search(o) {
     const group = list === must && f.length > 1 ? { type: 'count', value: { min: 1 }, filters: f } : null;
     if (group) either.push(group); else list.push(...f);
     say(label || labelOf(key).toLowerCase(), min);
-    if (list === must) took.push({ key, min, label, ids, f, group, said: said[said.length - 1], asked: asks[asks.length - 1] }); else free.push(key);
+    if (list === must) took.push({ key, min, label, ids, f, group, said: said[said.length - 1], asked: asks[asks.length - 1] }); else { free.push(key); loose.push({ key, min, n: f.length }); }
   };
   if (ws.life > 0 && !build.noLife) add(must, 'life', Math.max(five(wb.life * 0.9), nameAsk('life')));
   // Resistances: what the character is short of with this piece off, up to the best roll of the level. The row of the gear table names the same figure (plan).
@@ -1933,8 +1955,9 @@ function search(o) {
   unasked((k) => (k === 'lvl_skill' ? took.some((x) => /^lvl_/.test(x.key)) : used.has(k) || (thin && extra.some((x) => x.key === k))));
   // the guide's other stats, the heaviest first
   const rest = thin ? [] : heaviest(w.stats, build).filter(([k]) => k !== 'res_ele' && !used.has(k) && !(k === 'lvl_skill' && used.has(lvKey))).slice(0, 5);
-  const mark = said.length;
+  let mark = said.length;
   for (const x of extra) add(some, x.key, x.min, x.label);
+  const first = loose.length; // the lines before the ones of the guide
   // No worn piece with this defence: the lines that raise it.
   for (const x of lacking.length && !thin ? w.piece.pick.flatMap((l) => l.parts) : []) if (LOCAL_DEF.has(x.key) && lacking.includes(x.key.split('_')[0]) && x.low) add(some, x.key, partial(x.low));
   for (const [k, v] of rest) {
@@ -1943,8 +1966,25 @@ function search(o) {
     else add(some, k, partial(v));
   }
   // The part that will do is one an item can have next to the suffixes it must have. With the lines the row names in the search, none of the others is asked.
-  const count = said.length - mark, need = thin ? Math.min(thin.n, count) : met && !lacking.length ? 0 : Math.min(count >= 3 ? 2 : count ? 1 : 0, real ? 2 : free.filter((k) => !ofSuffix(k)).length + Math.max(0, SUFFIXES - head - ends.length));
-  if (!need) { some.length = 0; said.length = asks.length = mark; }
+  const count = said.length - mark;
+  let need = thin ? Math.min(thin.n, count) : met && !lacking.length ? 0 : Math.min(count >= 3 ? 2 : count ? 1 : 0, real ? 2 : free.filter((k) => !ofSuffix(k)).length + Math.max(0, SUFFIXES - head - ends.length));
+  if (!need) { some.length = loose.length = 0; said.length = asks.length = mark; }
+  // Over the size the trade site takes: the lines of least use go, then the own figures of the piece, then the other lines.
+  site();
+  const guide = new Set(loose.slice(first)), big = () => tooBig([{ type: 'and', filters: must }, ...either, { type: 'count', filters: some }]);
+  const lose = () => {
+    const use = loose.map((x) => (guide.has(x) ? 10 : rank(x))), i = use.lastIndexOf(Math.max(...use));
+    some.splice(loose.slice(0, i).reduce((n, x) => n + x.n, 0), loose[i].n);
+    loose.splice(i, 1); said.splice(mark + i, 1); asks.splice(mark + i, 1);
+  };
+  const leave = (text) => { const i = asks.indexOf(text); if (i < 0) return; unread.push(text); asks.splice(i, 1); said.splice(i, 1); mark--; };
+  const whole = loose.length; // a shorter group keeps a choice: at least one of its lines more than the search needs
+  while (loose.length > (thin ? 2 : need + 1) && big()) lose();
+  for (const [prop, field] of Object.values(DEF_FIELD)) { const ef = (query.filters.equipment_filters || {}).filters; if (!es && ef && ef[field] && big()) { leave(prop.charAt(0) + prop.slice(1).toLowerCase() + ' ' + ef[field].min + ' or more'); delete ef[field]; if (!Object.keys(ef).length) delete query.filters.equipment_filters; } }
+  while (loose.length > 2 && big()) lose();
+  if (big()) while (loose.length) lose();
+  for (const x of took.filter((y) => !over.includes(y)).sort((a, b) => rank(b) - rank(a))) if (big()) { if (x.group) either.splice(either.indexOf(x.group), 1); else for (const f of x.f) must.splice(must.indexOf(f), 1); leave(x.asked); }
+  if (loose.length < whole) need = Math.max(0, Math.min(thin && loose.length ? thin.count(loose) : need, loose.length - 1));
   const lines = said.length - mark;
   const text = 'Search: ' + [said.slice(0, mark).join(', '), some.length ? need + ' of: ' + said.slice(mark).join(', ') : ''].filter(Boolean).join('; ');
   if (lines > need) asks.splice(mark, asks.length, need + ' of these: ' + asks.slice(mark).join(', '));

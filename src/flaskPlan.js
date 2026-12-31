@@ -22,6 +22,7 @@ const DATA = require('../data/flask-mods.json');
 const character = require('./character');
 const ledger = require('./ledger');
 const tradeLink = require('./tradeLink');
+const craftSize = require('./craftSize'); // the size of a trade search
 const guideParts = require('./guideParts');
 
 const KIND = { Charms: 'charm', 'Life Flasks': 'life', 'Mana Flasks': 'mana' };
@@ -429,6 +430,7 @@ function betterSearch(f, steps, ctx) {
   if (groups.length) {
     for (const g of groups) out.body.query.stats.push({ type: 'count', value: { min: 1 }, filters: g.map((x) => ({ id: x.id, value: { min: x.min } })) });
     out.text = out.text.replace(base, base + '; ' + groups.map((g) => '1 of: ' + g.map((x) => x.text).join(', ')).join('; '));
+    out.body = craftSize.fit(out.body).body; // the category goes when the search is too big: the base has one
     out.url = tradeLink.urlFor(ctx.league, out.body);
   }
   return out;

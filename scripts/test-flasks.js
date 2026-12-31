@@ -312,7 +312,8 @@ ok(J(stone, ctxOf({ character: wear(two), level: 60 })).verdict === 'side', 'cop
 
 // ---------- searches ----------
 const q = query(rows.mana.search);
-eq([q.type, q.filters.type_filters.filters.category.option, q.filters.type_filters.filters.rarity.option, q.filters.req_filters.filters.lvl.max, q.status.option], ['Ultimate Mana Flask', 'flask.mana', 'nonunique', 93, 'securable'], 'search: base, category, rarity, level');
+ok(require('../src/craftSize').sizeOf({ query: q }) <= 12, 'search: inside the limit of the trade site');
+eq([q.type, (q.filters.type_filters.filters.category || { option: 'flask.mana' }).option, q.filters.type_filters.filters.rarity.option, q.filters.req_filters.filters.lvl.max, q.status.option], ['Ultimate Mana Flask', 'flask.mana', 'nonunique', 93, 'securable'], 'search: base, category, rarity, level');
 const groups = q.stats.filter((x) => x.type === 'count').map((x) => x.filters);
 eq(groups[1], [{ id: 'explicit.stat_700317374', value: { min: 85 } }, { id: 'explicit.stat_1811130680', value: { min: 85 } }], 'search: either amount line at the worn tier');
 ok(groups[0].length === 5 && groups[0].some((x) => x.id === 'explicit.stat_388617051' && x.value.max === -27) && groups[0].some((x) => x.id === 'explicit.stat_1873752457' && x.value.min === 0.2), 'search: one of five charge modifiers, "reduced" is a negative maximum');
