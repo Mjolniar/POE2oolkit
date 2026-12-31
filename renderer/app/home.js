@@ -49,6 +49,7 @@ window.Pages.home = (() => {
       x.best ? (x.buyText ? '<p>Buy: <b>' + K.esc(x.buyText.replace(/\.$/, '')) + '</b></p>' : K.line(x.best.name)) + K.line(x.best.profitText + '.') :
         !n ? K.line('Target figures are not ready.', 'dim') :
           near && near.status === 'late' ? '<p><b>' + K.esc(near.name) + '.</b></p>' :
+          x.lucky ? K.line('Best long shot', 'dim') + '<p><b>' + K.esc(x.lucky.name) + '</b></p>' + K.line(x.lucky.text + '.') :
           near && near.status === 'fixed' && x.buyText ? '<p><b>No craft is proven to pay. Test one copy.</b></p><p>Buy: <b>' + K.esc(x.buyText) + '</b></p>' :
           '<p><b>No craft is proven to pay. Buy no base.</b></p>' + (near ? K.line('Closest: ' + near.name + '.') + (near.needText ? K.line('It needs a chance of ' + near.needText + '.' + (near.rangeText ? ' Not proven: ' + near.rangeText + '.' : ''), 'dim') : '') : n.none ? K.line(K.count(n.none, 'target') + (n.none === 1 ? ' has' : ' have') + ' no measured price.', 'dim') : '');
     return K.head('Craft') + body + price + K.row(K.act('page', 'Open Craft', { page: 'craft' }));

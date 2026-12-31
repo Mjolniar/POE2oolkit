@@ -246,7 +246,7 @@ function craftView(b) {
   if (run) out.run = { state: text(run.state), nextAt: run.nextAt || null, done: +run.done || 0, total: +run.total || 0 };
   if (b.best !== undefined) out.best = b.best ? { id: text(b.best.id), name: text(b.best.name), profitText: text(b.best.profitText) } : null;
   // The targets by status, the closest one and what to pay for its item. They come after the list was made once.
-  if (b.counts) Object.assign(out, { counts: Object.assign({}, b.counts), near: b.near ? { id: text(b.near.id), name: text(b.near.name), status: text(b.near.status), needText: text(b.near.needText), rangeText: text(b.near.rangeText) } : null, buyText: text(b.buyText) });
+  if (b.counts) Object.assign(out, { counts: Object.assign({}, b.counts), near: b.near ? { id: text(b.near.id), name: text(b.near.name), status: text(b.near.status), needText: text(b.near.needText), rangeText: text(b.near.rangeText) } : null, buyText: text(b.buyText), lucky: b.lucky ? { id: text(b.lucky.id), name: text(b.lucky.name), text: text(b.lucky.text) } : null });
   return out;
 }
 
