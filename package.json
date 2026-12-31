@@ -1,7 +1,7 @@
 {
   "name": "exile-toolkit",
   "productName": "Exile Toolkit",
-  "version": "1.6.7",
+  "version": "1.6.8",
   "edition": "public",
   "repo": "Mjolniar/POE2oolkit",
   "description": "Path of Exile 2 desktop companion: price checks, build plans, atlas trees and loot filters",

@@ -3008,22 +3008,23 @@ function openSearch(i, s, name) {
 }
 function openSlotSearch(i, slot, idx) { openSearch(i, slotSearch(i, slot, idx), (MANY.includes(slot) && character.LABEL[slot + (idx + 1)]) || handName(i, character.rowPlace(slot, character.slotStates(charOf(i), BUILDS[i], liveStage(i))))); }
 // The button "Find next piece of gear": the slot with the largest estimated gain that was not searched yet, and its search. p.nextPiece: { max, cur, done }.
-function nextOf(i, step) {
+// wide: the last slot again with a wider search, for an empty page.
+function nextOf(i, step, wide) {
   const p = state.players[i], b = BUILDS[i], own = p.nextPiece || {}, needs = needsFor(i), G = gearView(i), o = { league: uiState().league, build: b, phase: liveStage(i), level: p.level, needs, max: own.max || nextPiece.START.max, cur: own.cur || nextPiece.START.cur, table: loadStackTable() };
   const itemOf = (r) => { const l = gearPlan.listOf((p.equipped || {})[r.slot]); return (r.slot === 'ring' ? l[placesIn(i, 'ring').indexOf(r.idx)] : l[0]) || null; };
-  const list = nextPiece.order(Object.assign({ rows: G.rows.map((r) => Object.assign({}, r, { item: r.name ? itemOf(r) : null })) }, o)), n = nextPiece.next(list, own.done, p.level), x = n.at;
-  if (!x) return { max: o.max, cur: o.cur, at: null };
-  const s = x.unique ? nextPiece.priced(slotSearch(i, x.slot, x.idx, needs), o) : nextPiece.search(Object.assign({ row: x.row }, o));
-  if (step && s) {
+  const { list, stay } = nextPiece.look(Object.assign({ rows: G.rows.map((r) => Object.assign({}, r, { item: r.name ? itemOf(r) : null })) }, o)), n = nextPiece.next(list, own.done, p.level), x = wide ? list.find((y) => y.key === own.key) : n.at;
+  if (!x) return { max: o.max, cur: o.cur, at: null, stay };
+  const s = x.unique ? nextPiece.priced(slotSearch(i, x.slot, x.idx, needs), o) : nextPiece.search(Object.assign({ row: x.row, wide }, o));
+  if (step && s && !wide) {
     const done = n.again ? {} : Object.assign({}, own.done);
     done[x.key] = { worn: x.worn, level: p.level || 0 };
-    p.nextPiece = Object.assign({}, own, { done, last: x.label + (x.unique ? ', ' + x.unique : '') });
+    p.nextPiece = Object.assign({}, own, { done, key: x.key, wide: !x.unique && nextPiece.search(Object.assign({ row: x.row, wide: true }, o)).url !== s.url, last: x.label + (x.unique ? ', ' + x.unique : '') });
   }
-  return { max: o.max, cur: o.cur, at: { label: x.label, worn: x.worn, unique: x.unique || '' }, left: n.again ? list.length : n.left, of: list.length, last: own.last || '', asks: (s && s.asks) || [], warn: (s && s.warn) || '', search: s };
+  return { max: o.max, cur: o.cur, at: { label: x.label, worn: x.worn, unique: x.unique || '' }, left: n.again ? list.length : n.left, of: list.length, last: (own.key && own.last) || '', wider: !!own.wide && list.some((y) => y.key === own.key), stay, asks: (s && s.asks) || [], warn: (s && s.warn) || '', search: s };
 }
 function nextView(i) { try { const x = nextOf(i); delete x.search; return x; } catch (e) { exitLog('next piece failed ' + ((e && e.stack) || e)); return null; } }
-function openNextPiece(i) {
-  let x = null; try { x = nextOf(i, true); } catch (e) { exitLog('next piece failed ' + ((e && e.stack) || e)); }
+function openNextPiece(i, wide) {
+  let x = null; try { x = nextOf(i, true, !!wide); } catch (e) { exitLog('next piece failed ' + ((e && e.stack) || e)); }
   openSearch(i, x && x.search, x && x.at ? x.at.label + (x.at.unique ? ', ' + x.at.unique : '') : '');
 }
 // The search of a goal step, from data/gear-goals.json. id: one of the items to pick from.
