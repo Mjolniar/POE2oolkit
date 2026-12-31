@@ -42,7 +42,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 //   character: { name, cls, level }                  the character with the most level lines
 //   quest, weapon: number                            passive and weapon set points the character received
 //   levels: Map name -> { name, cls, level, n, first }  every name with a level line. n lines, first: the first level seen
-//   parts: [{ names, area, ev, own }]                the log from one login to the next
+//   parts: [{ names, area, zones, ev, own }]         the log from one login to the next. zones: the names of the areas in their order
 //   party: Set of names                              players that joined or left an area. The user's own character never does
 //   points: { breach: [{ n, at }], ... }             league atlas points from pinnacle bosses. Points from maps are not logged.
 //   womb: { rings, belts, amulets, currency }        Genesis Tree points received
@@ -53,7 +53,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 // }
 // The lines for passive nodes and passive points name no character. They count for the character that levels between the
 // same two logins, see ownersOf. The Atlas trees and the Genesis Tree count for every character.
-const newPart = () => ({ names: new Map(), area: 0, ev: [], own: '' });
+const newPart = () => ({ names: new Map(), area: 0, zones: [], ev: [], own: '' });
 function newState() {
   return { taken: new Map(), character: null, seq: 0, levels: new Map(), quest: 0, weapon: 0, points: {}, womb: {}, areas: new Map(), lines: new Map(), objectives: new Map(), changed: '', read: {}, parts: [newPart()], party: new Set(), stale: false };
 }
@@ -128,6 +128,11 @@ function viewOf(st, name) {
   }
   return v;
 }
+// The names of the areas one character was in, in the order of the log.
+function zonesOf(st, name) {
+  const names = ownersOf(st, name), one = names.size <= 1 && names.has(name);
+  return st.parts.filter((p) => one || p.own === name).flatMap((p) => p.zones || []);
+}
 // Brings taken, quest, weapon, changed and character up to date after new log lines.
 function settle(st) {
   if (!st.stale) return;
@@ -181,6 +186,7 @@ function applyLine(st, line) {
     if (!m) return;
     const k = m[2] || m[3], a = st.areas.get(k), lv = line.match(/Generating level (\d+) area/);
     if (lv) partOf(st).area = Math.max(partOf(st).area, Number(lv[1]));
+    if (m[3]) { const z = partOf(st).zones; if (z[z.length - 1] !== m[3]) z.push(m[3]); }
     if (a) a.n++; else st.areas.set(k, { at: m[1], n: 1 });
   } else if (line.indexOf('Async connecting to ') > 0 && line.indexOf(LOGIN) > 0) {
     const p = partOf(st);
@@ -804,4 +810,4 @@ function buildTrees(opts) {
   return out;
 }
 
-module.exports = { buildTrees, classOf, characterClass, fitsGuide, readTakenFile, refresh, applyPassive, applyLine, applyScan, newState, artInfo, atlasIcons, shippedRoutes, templeRooms };
+module.exports = { zonesOf, buildTrees, classOf, characterClass, fitsGuide, readTakenFile, refresh, applyPassive, applyLine, applyScan, newState, artInfo, atlasIcons, shippedRoutes, templeRooms };

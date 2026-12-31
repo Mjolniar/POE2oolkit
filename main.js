@@ -58,6 +58,7 @@ const importer = require('./src/importer');
 const fs = require('fs');
 const filterGen = require('./src/filterGen');
 const treeMaps = require('./src/treeMaps');
+const questWalk = require('./src/questWalk');
 const treeOptimize = require('./src/treeOptimize');
 const ledger = require('./src/ledger');
 const scanFit = require('./src/scanFit');
@@ -357,22 +358,20 @@ function levelOf(ev, own) {
   if (!ev.backfill) BUILDS.forEach((_, i) => send(i, 'toast', { text: 'Another character plays: ' + ev.name + '. Its passives and copies are not saved until the next login.', ms: 9000 }));
 }
 // ---------- quests by the zones ----------
-let lastField = null;
-const TOWN_ZONE = /\b(?:camp|town)\b|encampment|hideout|outpost|refuge|sanctuary/i;
-let lastTown = null;
-// A zone line. An area with a quest reward counts as done when the player goes on to another area.
-function questZone(name) {
-  const lz = String(name || '').toLowerCase();
-  if (!lz) return false;
-  if (TOWN_ZONE.test(lz)) {
-    // Another town than the last one: the next act has begun, so the area before it is ticked.
-    if (lastTown && lastTown !== lz) areaLeft(lastField);
-    lastTown = lz;
-    return true;
-  }
-  if (lastField !== lz) areaLeft(lastField);
-  lastField = lz;
-  return true;
+let walk = questWalk.newWalk();
+// A zone line. An area with a quest reward counts as done when the player goes on to another area. old: an earlier run has read the line, and the saved
+// list has its effect. It can be of another character than the one that plays now.
+function questZone(name, old) {
+  const left = questWalk.step(walk, name);
+  if (!old) areaLeft(left);
+}
+// The quests of a player from the areas its character has left in the game log. Two people on one screen share one list: it stays.
+function questsFromLog(i, log, name) {
+  const n = onePlays.now(), p = state.players[i], done = [...questWalk.leftAreas(treeMaps.zonesOf(log, name))].filter((a) => questAreas.has(a));
+  if (n < 0) return;
+  if (i !== n) { p.quests = { manual: (p.quests || {}).manual || {}, auto: done }; return; }
+  questAuto.clear();
+  for (const a of done) questAuto.add(a);
 }
 function areaLeft(area) { if (area && questAreas.has(area) && trackingLive) whenOurs(() => questAuto.add(area), true); }
 // ---------- two characters of one person (src/main/onePlays.js) ----------
@@ -386,8 +385,7 @@ function characterMoved(i, was) {
   state.questAutoSaved = [...(own.auto || [])];
   questAuto.clear();
   for (const area of state.questAutoSaved) questAuto.add(area);
-  lastField = null;
-  lastTown = null;
+  walk = questWalk.newWalk();
   show(i);
   noUndo();
   exitLog('player ' + (i + 1) + ' is in the game');
@@ -2594,7 +2592,7 @@ const STASH_ZONE = /caravan|kingsmarch|^atlas$|^the hideaway$|^all that remains$
 const LOOT_ZONE = /^(?:bandit|hostage|imperilled|forest outpost|the sanguar|ruins of)|monastery of the keepers|vaal ruins|well of souls/i; // named like a town, with monsters, or not known (area names of the game log, 2026-12-28)
 const seenNoted = (i, item) => !!wornTracks[i] && wornTracks[i].seen.some((s) => s.noted && character.sameItem(s.item, item));
 function copyCtx(i, item) {
-  const known = !!zone && logStatus.ok, town = known ? TOWN_ZONE.test(zone) || STASH_ZONE.test(zone) : null;
+  const known = !!zone && logStatus.ok, town = known ? questWalk.TOWN_ZONE.test(zone) || STASH_ZONE.test(zone) : null;
   return { now: Date.now(), point: pointerPoint(), side: pointerSide(), town, loot: known && (!town || LOOT_ZONE.test(zone)), noted: seenNoted(i, item), build: BUILDS[i], phase: liveStage(i), level: state.players[i].level };
 }
 // The page with the worn items is on screen: Build with Gear, or with Charms and flasks. The page reports its sub page.
@@ -2880,11 +2878,12 @@ function takeFromLog(i, { pick, level } = {}) {
     const own = name ? all.find((x) => x.name.toLowerCase() === name)
       : pick ? all.filter((x) => (base[x.cls] || x.cls) === b.className && !treeState.party.has(x.name) && !/ \(/.test(x.name)).sort((x, y) => y.n - x.n)[0] : null; // 'Name (90)' is a deleted character
     if (!own) return false;
-    const trees = treeMaps.buildTrees({ state: logState(own.name), name: own.name, className: treeMaps.characterClass(own.cls, b) }).trees;
+    const log = logState(own.name), trees = treeMaps.buildTrees({ state: log, name: own.name, className: treeMaps.characterClass(own.cls, b) }).trees;
     const ids = (key) => ((trees.find((t) => t.key === key) || {}).nodes || []).filter((n) => n.t && n.k !== 'start').map((n) => +n.id), asc = ids('ascendancy');
     tracker.taken[i] = new Set(ids('passive'));
     tracker.ascIds[i] = new Set(asc);
     tracker.asc[i] = new Set(asc.map((n) => tracker.nameOf(n, b.ascendancy)).filter(Boolean));
+    questsFromLog(i, log, own.name);
     noUndo();
     if (!name) p.follow = own.name;
     else if (p.charName.toLowerCase() === name) { p.nameSeen = true; delete p.follow; }
@@ -2947,8 +2946,7 @@ function startLog() {
   watcher.removeAllListeners();
   watcher.log = exitLog;
   lastLevels.clear(); levelLines.clear(); refill.clear();
-  lastField = null;
-  lastTown = null;
+  walk = questWalk.newWalk();
   if (state.players.slice(0, BUILDS.length).some((p) => p.charName)) trackingLive = true;
   // The saved progress first, then the new lines of the log.
   tracker.setBuilds(BUILDS);
@@ -3284,7 +3282,7 @@ function keepRanges(urls) {
 // ---------- ready-made builds (folder builds/, src/readyBuilds.js) ----------
 const ready = require('./src/readyBuilds').open();
 // The facts of the build data come from the guide as it is loaded, before enrichBuild. char: the character with the typed settings of this guide.
-function withFacts(b, char) { b.classBase = TREE_INDEX.classBase[b.className] || [0, 0, 0]; guideSettings.use(b, char); return engine.enrichBuild(guideParts.dropShieldSkills(b), BUILD_DATA); }
+function withFacts(b, char) { b.classBase = TREE_INDEX.classBase[b.className] || [0, 0, 0]; guideSettings.use(b, char); return engine.enrichBuild(guideParts.dropGoneSupports(guideParts.dropShieldSkills(b)), BUILD_DATA); }
 function presetBuild(i, key, char) {
   const b = ready.read(key);
   if (!b) return null;

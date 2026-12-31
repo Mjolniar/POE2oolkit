@@ -104,7 +104,7 @@ function makeLogEvents(d) {
 
   function zoneSeen(ev) {
     d.setZone(ev.zone);
-    d.questZone(ev.zone);
+    d.questZone(ev.zone, d.readBefore(ev));
     const { was, act } = session.actSeen(ev);
     // A way back to an earlier act changes nothing. From the first maps on the campaign is over and its full penalty applies.
     if (was && act !== was && RES_PENALTY[act] < RES_PENALTY[was] && live().some((p) => p.level < CAMPAIGN_END)) warnPenalty = true;

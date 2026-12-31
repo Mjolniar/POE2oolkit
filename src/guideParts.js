@@ -182,5 +182,16 @@ function dropShieldSkills(build) {
   }
   return build;
 }
+// Takes the supports out of the stages that the game no longer gives (source old or disabled in data/supports.json). ph.gone: [[skill, support]], for the note on the Gems page.
+function dropGoneSupports(build) {
+  const isGone = (name) => ['old', 'disabled'].includes((gemData.supportOf(name) || {}).source);
+  for (const ph of build.phases || []) {
+    const gone = (ph.gems || []).flatMap(([skill, sups]) => (sups || []).filter(isGone).map((name) => [skill, name]));
+    if (!gone.length) continue;
+    ph.gone = (ph.gone || []).concat(gone);
+    ph.gems = ph.gems.map(([skill, sups, ...rest]) => [skill, (sups || []).filter((name) => !isGone(name)), ...rest]);
+  }
+  return build;
+}
 
-module.exports = { homesOf, placeSupport, setSockets, dropShieldSkills, marksOf, inSocket, flipSocket, clearSockets, unlistedJewels, furtherPlaces, setsOf, nodesOf, supportsOf, compare, gearOf, stageItems, setChange, mainSetOf, setsText, squireGear, bare, titleOf, runesOf };
+module.exports = { dropGoneSupports, homesOf, placeSupport, setSockets, dropShieldSkills, marksOf, inSocket, flipSocket, clearSockets, unlistedJewels, furtherPlaces, setsOf, nodesOf, supportsOf, compare, gearOf, stageItems, setChange, mainSetOf, setsText, squireGear, bare, titleOf, runesOf };

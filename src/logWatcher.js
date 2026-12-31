@@ -29,7 +29,7 @@ const RULES = [
   ['party', PARTY_RE, (m) => ({ name: m[1] }), true],
   ['level', LEVEL_RE, (m) => ({ name: m[1], cls: m[2], level: Number(m[3]) }), true],
   ['area', AREA_RE, (m) => ({ level: Number(m[1]), id: m[2] }), true],
-  ['zone', ZONE_RE, (m) => ({ zone: m[1] || m[2] }), false],
+  ['zone', ZONE_RE, (m) => ({ zone: m[1] || m[2] }), true],
   ['passive', PASSIVE_RE, (m) => ({ kind: m[1], id: m[2].trim(), name: m[3] }), true],
   ['login', LOGIN_RE, () => ({}), false]
 ];

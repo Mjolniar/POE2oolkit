@@ -35,15 +35,15 @@ const SPECTRE_CUT = 0.35;
 const SPECTRE_NOW = { 'Vaal Guard': [50, 32], 'Bladelash Transcendent': [60, 48], 'Plague Harvester': [84, 84], 'Gargantuan Wasp': [84, 84] };
 // Names from before 1.0.0 and the names they have now: poe2db.tw/us/Version_1.0.0, "has been renamed" and "converted into".
 // The notes say Elemental Conflux for Elemental Armament III. The export has the same id under Elemental Confluence, and
-// Elemental Conflux is a buff skill.
+// Elemental Conflux is a buff skill. Ballistics has the id of Projectile Acceleration III in the export.
 const SUPPORT_NOW = {
   'Accelerated Growth II': 'Malignant Growth', Ambush: 'Find Weakness', 'Ammo Conservation III': 'Measured Ammo Conservation', 'Bidding III': "Master's Will",
   'Blind I': 'Surprise Attack', 'Blind II': 'Blinding Potency', 'Brutality III': 'Pure Brutality', 'Crescendo III': 'Ancestral Crescendo', 'Elemental Armament III': 'Elemental Confluence',
   'Empowered Sparks I': 'Charged Sparks', 'Empowered Sparks II': 'Polar Sparks', 'Eternal Flame III': 'Inferno', 'Fresh Clip I': 'Fresh Clip', 'Fresh Clip II': 'Rapid Clip',
   Inhibitor: 'Charge Inhibitor', 'Jagged Ground II': 'Tectonic Ground', 'Nova Projectiles II': 'Burst Nova', Overcharge: 'Overamplification', 'Pin I': 'Pin', 'Profanity II': 'Pervasive Profanity',
-  'Projectile Acceleration II': 'Phasing', 'Projectile Deceleration I': 'Heavy Projectiles I', 'Projectile Deceleration II': 'Heavy Projectiles II', 'Rapid Attacks III': 'Frantic Rapid Attacks',
+  'Projectile Acceleration II': 'Phasing', 'Projectile Deceleration I': 'Heavy Projectiles I', 'Projectile Deceleration II': 'Heavy Projectiles II', 'Projectile Acceleration III': 'Ballistics', 'Rapid Attacks III': 'Frantic Rapid Attacks',
   'Refraction III': 'Subjugation', 'Remnant Potency II': 'Remnant Resonance', 'Stun III': 'Relentless Stun', 'Swift Affliction III': 'Acute Affliction', 'Thrill of the Kill': 'Thrill of the Kill I',
-  'Upheaval II': 'Seismic Upheaval', 'Cold Penetration': 'Elemental Penetration', 'Fire Penetration': 'Elemental Penetration', 'Lightning Penetration': 'Elemental Penetration', Rupture: 'Compound Fracture',
+  'Upheaval II': 'Seismic Upheaval', 'Cold Penetration': 'Elemental Penetration', 'Fire Penetration': 'Elemental Penetration', 'Fire Penetration I': 'Elemental Penetration', 'Lightning Penetration': 'Elemental Penetration', Rupture: 'Compound Fracture',
 };
 // Two crossbow pairs of the notes swapped their names (Shockburst and Galvanic). Both names are present names, so no entry.
 const SKILL_NOW = { 'Lingering Mirage': 'Projected Mirage', "Ruzhan's Trap": "Ruzhan's Gambit" };

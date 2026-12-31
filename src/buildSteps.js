@@ -358,7 +358,7 @@ function gemsOf(o, at) {
     const was = before.get(g.skill), u = info[g.skill];
     return Object.assign({
       skill: g.skill, set: String(g.set || '').replace(/^(?:set)?(?=\d)/, 'Set '), tag: g.tag, isNew: !!prev && !was && !g.tag && !owned[g.skill], step: '', type: g.tag === 'opt' || either.has(g.skill) || open.has(g.skill),
-      level: u && u.level > 1 ? u.level : 0, locked: !!later(g.skill), own: inHand(g.skill), attr: gemData.attrOf(g.skill, 'skill'), have: !!owned[g.skill] || !!inHand(g.skill), other: ((p.socketsSeen || {})[g.skill] || {}).other || [], cut: cutOf(g.skill), from: FROM[kindOf(u, 'skill')] || '',
+      level: u && u.level > 1 ? u.level : 0, locked: !!later(g.skill), own: inHand(g.skill), attr: gemData.attrOf(g.skill, 'skill'), have: !!owned[g.skill] || !!inHand(g.skill), other: ((p.socketsSeen || {})[g.skill] || {}).other || [], gone: (ph.gone || []).filter(([s]) => s === g.skill).map(([, name]) => name), cut: cutOf(g.skill), from: FROM[kindOf(u, 'skill')] || '',
       supports: g.sups.map((name) => ({ name, isNew: !!was && !was.has(name) && !owned[name], later: laterIn(g, name), own: inHand(name), attr: gemData.attrOf(name, 'support'), have: guideParts.inSocket(p, g.skill, name), cut: cutOf(name) }))
         .concat(put.filter((x) => x.skill === g.skill && !g.sups.includes(x.puts.name)).map((x) => ({ name: x.puts.name, isNew: false, later: 0, own: inHand(x.puts.name), attr: gemData.attrOf(x.puts.name, 'support'), have: true, cut: cutOf(x.puts.name) })))
     }, g.inside ? { inside: g.inside } : {});
