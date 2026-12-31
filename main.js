@@ -47,6 +47,7 @@ const engine = require('./src/engine');
 const runeshape = require('./src/runeshape');
 const exchangeRead = require('./src/exchangeRead');
 const gearPlan = require('./src/gearPlan');
+const nextPiece = require('./src/nextPiece');
 const stageGear = require('./src/stageGear');
 const flaskPlan = require('./src/flaskPlan');
 const character = require('./src/character');
@@ -2071,7 +2072,7 @@ function playerView(i) {
   return {
     charName: logName(p), nameSeen: !!(p.nameSeen || p.follow), level: p.level, view: p.view == null ? null : p.view, ticks: p.ticks, equipped: eq,
     taken: [...taken], ascTaken: [...(tracker.asc[i] || [])], tracking: trackingLive, variants: p.variants || {}, gemsOwned: p.gemsOwned || {}, gemsIn: p.gemsIn || {}, skillKeys: p.skillKeys || {}, gemLevels: p.gemLevels || {}, gemCopies: p.gemCopies || {},
-    pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), worn: wornView(i), sheet: p.sheet || null, attrNeed: p.attrNeed || {}, resExtra: p.resExtra || {},
+    pins: p.pins || [], flaskAck: p.flaskAck || 0, endgame: p.endgame || {}, capture: captureView(i), worn: wornView(i), sheet: p.sheet || null, supportCap: p.supportCap || null, attrNeed: p.attrNeed || {}, resExtra: p.resExtra || {},
     treePoints: p.treePoints ? buildSteps.openPoints(p.treePoints, taken.size, p.level) : null, resFix: resFix(i, true),
     ...(BUILDS[i] && setsOpen(i) && guideParts.mainSetOf(liveStage(i)) ? { setMove: guideParts.setsText(liveStage(i)) } : null) // the main weapons go to the other set
   };
@@ -2101,10 +2102,12 @@ function needsFor(i, bare) {
   const R = resView(i), c = charOf(i);
   return gearPlan.needsOf({
     sheet, equipped: p.equipped, tree: treeFor(i), quest: R.quest, extra: R.extra, penalty: R.penalty, need: Object.assign({}, ph.attrs || {}, p.attrNeed || {}), needFrom: p.attrNeed && Object.keys(p.attrNeed).length ? 'set' : 'guide',
-    build: guideSettings.inStage(b, ph), phase: ph, level: p.level, typed: p.attrNeed || null, counts: (b.settings || {}).counts || {}, gemLevels: ledger.stageLevels(p.gemLevels, p.gemCopies, gearPlan.stageGems(b, ph), ph.hosted), gemQuality: Object.fromEntries(Object.entries(p.gemCopies || {}).map(([g, c]) => [g, c.quality || 0])), rewards: ledger.questTotals(questAll(), p.level >= 70), reserved: p.spirit ? p.spirit.reserved : null,
+    build: guideSettings.inStage(b, ph), phase: ph, level: p.level, typed: p.attrNeed || null, counts: (b.settings || {}).counts || {}, gemLevels: ledger.stageLevels(p.gemLevels, p.gemCopies, gearPlan.stageGems(b, ph), ph.hosted), gemQuality: Object.fromEntries(Object.entries(p.gemCopies || {}).map(([g, c]) => [g, c.quality || 0])), rewards: ledger.questTotals(questAll(), p.level >= 70), reserved: spiritKept(p),
     charms: character.flasksOf(c).charms.length, apsMin: character.settingsOf(c, b, ph).weaponApsMin, marks: p.treeNodeAttr || {}, off: p.endgame || {}
   });
 }
+// The reserved Spirit of the last scan, or null. With another total since then a skill can have been added: the sum of the gems counts again.
+const spiritKept = (p) => { const s = p.spirit, n = p.sheet || {}; return !s || (n.spirit != null && n.at > s.at && n.spirit !== s.total) ? null : s.reserved; };
 // The stage the level of the character is in, or null without a build.
 const liveStage = (i) => (BUILDS[i] ? BUILDS[i].phases[engine.phaseFor(BUILDS[i], state.players[i].level)] || null : null);
 // The number of the main weapon set of the stage stands in the player: { set, from, at }. from: the number of the stage before, 0 with nothing to change.
@@ -2347,7 +2350,7 @@ const appSections = appState.sections({
   gameKeys,
   title: APP_TITLE, themes: THEMES, treeData: TREE_DATA, checks,
   who: whoShown, page: () => appPages.page(), own: (name) => appPages.own(name), ownOpen: (name) => appPages.open(name), closing: () => closeNote,
-  builds: () => BUILDS, players: () => visibleCount(), beside: () => !!state.setup.beside, plays: () => Math.max(0, onePlays.now()), player: playerView, gear: gearView, slotSearch, needs: needsFor, flaskPlan: flasksView, res: resView, quests: questView, questsAll: questAll, zone: zoneView,
+  builds: () => BUILDS, players: () => visibleCount(), beside: () => !!state.setup.beside, plays: () => Math.max(0, onePlays.now()), player: playerView, gear: gearView, slotSearch, nextPiece: nextView, needs: needsFor, flaskPlan: flasksView, res: resView, quests: questView, questsAll: questAll, zone: zoneView,
   route: passiveRoute, phase: (b, level) => engine.phaseFor(b, level), recap: recapView, lastRecap: () => state.lastRecap || null,
   lastItem: () => (lastEval ? Object.assign({ raw: lastItem ? lastItem.raw : '' }, lastEval) : null), gemPick: (i) => (gemPick && gemPick.who.includes(i) ? gemPick : null),
   features: EDITION, rates: priceRates, craft: craftBriefView, openCheck: () => checks.idOf(openCheckId), checkFilter: () => checkFilter, ownListings, known: knownView, craftRead: () => (craftCtl ? craftCtl.readings() : null), uniques: loadUniques, rune: () => lastRune, tables: tablesView, index: () => listingIndex.view(), // listing index 13
@@ -2970,7 +2973,7 @@ const actions = makeActions({
   get state() { return state; }, get gemPick() { return gemPick; }, set gemPick(v) { gemPick = v; },
   BUILDS, THEMES, PAGES: PAGE_LIST, recap, checks, views: appPages, log: exitLog,
   saveState, pushAll, send, updateTray, readKeys, questView, questsOf, setCharName, lastItem: () => lastItem, lastEval: () => lastEval, lastUrl: () => priceLastUrl,
-  openSlotSearch, openStepSearch, pushTrees, captureStart, captureStop, captureSlot, captureSet, setPlace: (at) => { appPlace = at; }, charOf, setChar, liveStage, stageMoved, guideSetting, setOwnStage, openFlaskSearch, markGem: (i, name) => markGem(i, name, gemPick && gemPick.name === name ? gemPick.copy : null), scanGems: (from) => scanGems(from), readClipboard: () => readClipboardOnce(true),
+  openSlotSearch, openNextPiece, openStepSearch, pushTrees, captureStart, captureStop, captureSlot, captureSet, setPlace: (at) => { appPlace = at; }, charOf, setChar, liveStage, stageMoved, guideSetting, setOwnStage, openFlaskSearch, markGem: (i, name) => markGem(i, name, gemPick && gemPick.name === name ? gemPick.copy : null), scanGems: (from) => scanGems(from), readClipboard: () => readClipboardOnce(true),
   // The copied item against the worn gear of now, for both players.
   judgeAgain: () => { lastEval = Object.assign({}, lastEval, { results: BUILDS.map((b, i) => judgeItem(lastItem, i)) }); BUILDS.forEach((_, i) => send(i, 'item')); },
   setPlayer: (i) => { appPlayer = i; onePlays.shown(i); pushAll(); }, setBeside, playsNow: (i) => { onePlays.level(i); pushAll(); }, openTree, reloadPage, toggleCraft, toggleTrees, closeWindow: () => closeToTray(), closeStay: () => endNote(), quit: () => app.quit(),
@@ -3004,6 +3007,25 @@ function openSearch(i, s, name) {
   send(i, 'toast', { text: ok ? 'Search opened: ' + name + '.' : 'No search for this slot.' });
 }
 function openSlotSearch(i, slot, idx) { openSearch(i, slotSearch(i, slot, idx), (MANY.includes(slot) && character.LABEL[slot + (idx + 1)]) || handName(i, character.rowPlace(slot, character.slotStates(charOf(i), BUILDS[i], liveStage(i))))); }
+// The button "Find next piece of gear": the slot with the largest estimated gain that was not searched yet, and its search. p.nextPiece: { max, cur, done }.
+function nextOf(i, step) {
+  const p = state.players[i], b = BUILDS[i], own = p.nextPiece || {}, needs = needsFor(i), G = gearView(i), o = { league: uiState().league, build: b, phase: liveStage(i), level: p.level, needs, max: own.max || nextPiece.START.max, cur: own.cur || nextPiece.START.cur, table: loadStackTable() };
+  const itemOf = (r) => { const l = gearPlan.listOf((p.equipped || {})[r.slot]); return (r.slot === 'ring' ? l[placesIn(i, 'ring').indexOf(r.idx)] : l[0]) || null; };
+  const list = nextPiece.order(Object.assign({ rows: G.rows.map((r) => Object.assign({}, r, { item: r.name ? itemOf(r) : null })) }, o)), n = nextPiece.next(list, own.done, p.level), x = n.at;
+  if (!x) return { max: o.max, cur: o.cur, at: null };
+  const s = x.unique ? nextPiece.priced(slotSearch(i, x.slot, x.idx, needs), o) : nextPiece.search(Object.assign({ row: x.row }, o));
+  if (step && s) {
+    const done = n.again ? {} : Object.assign({}, own.done);
+    done[x.key] = { worn: x.worn, level: p.level || 0 };
+    p.nextPiece = Object.assign({}, own, { done, last: x.label + (x.unique ? ', ' + x.unique : '') });
+  }
+  return { max: o.max, cur: o.cur, at: { label: x.label, worn: x.worn, unique: x.unique || '' }, left: n.again ? list.length : n.left, of: list.length, last: own.last || '', asks: (s && s.asks) || [], warn: (s && s.warn) || '', search: s };
+}
+function nextView(i) { try { const x = nextOf(i); delete x.search; return x; } catch (e) { exitLog('next piece failed ' + ((e && e.stack) || e)); return null; } }
+function openNextPiece(i) {
+  let x = null; try { x = nextOf(i, true); } catch (e) { exitLog('next piece failed ' + ((e && e.stack) || e)); }
+  openSearch(i, x && x.search, x && x.at ? x.at.label + (x.at.unique ? ', ' + x.at.unique : '') : '');
+}
 // The search of a goal step, from data/gear-goals.json. id: one of the items to pick from.
 function openStepSearch(i, key, id) {
   const p = state.players[i], b = BUILDS[i], phase = liveStage(i);

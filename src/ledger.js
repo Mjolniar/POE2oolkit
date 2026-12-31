@@ -810,6 +810,12 @@ function reserveOf(C, f) {
   return x;
 }
 
+// The Spirit that these skills of the stage reserve, each with its number in use. names: skills. A skill the stage does not have counts nothing.
+function spiritFor(C, names) {
+  const has2 = new Set(names || []), all = C.gems.length ? C.gems : gemsFor(C.build, C.phase, C.profile), gems = all.filter(([s]) => has2.has(s));
+  return gems.length ? reserveOf(Object.assign({}, C, { gems }), figures(C, C.equipped)).amount || 0 : 0;
+}
+
 // The parts of the Spirit need, for the page: { rows: [{ name, amount, each, n: how often each counts, held: true when it counts for each skill in the gem, set: the weapon set it counts in }], quality: the need with 20% quality on
 // the gems whose quality is not known, other: the total with the other weapon set in hand }. quality and other are left out when they change nothing.
 // other: otherSet() of src/character.js. No rows with a scan of the reserved Spirit. null: nothing to show.
@@ -1055,4 +1061,4 @@ function readPanel(sheet, equipped, tree) {
   return out;
 }
 
-module.exports = { model, totals, spiritParts, swap, inTreeOf, inSockets, withRadius, leastAttrs, lifePerStr, manaPerInt, poolsOf, gemsFor, figures, gearSums, itemSums, withPiece, readTree, solveAttrNodes, questRows, questTotals, questList, CAMPAIGN_LEVEL, attrNeeds, supportNeeds, mainSkill, hostsOf, shown, gemNeed, gemLevelAt, maxGemLevel, shareOf, andList, waived, uncounted, inUse, openNeed, openText, gemCopy, stageLevels, spiritNeed, spiritCost, spiritOpen, efficiencyOf, spiritPair, readPanel, linesOf, attrPct, reqsOf, sockets, qualityFactor, hasKeystone, stonesOf, isWeapon, listOf, GEMS, TAGS, RES_CAP, APS_MIN, apsDefault, ATTR_NAME, RES_NAME };
+module.exports = { model, totals, spiritParts, spiritFor, isGranted, swap, inTreeOf, inSockets, withRadius, leastAttrs, lifePerStr, manaPerInt, poolsOf, gemsFor, figures, gearSums, itemSums, withPiece, readTree, solveAttrNodes, questRows, questTotals, questList, CAMPAIGN_LEVEL, attrNeeds, supportNeeds, mainSkill, hostsOf, shown, gemNeed, gemLevelAt, maxGemLevel, shareOf, andList, waived, uncounted, inUse, openNeed, openText, gemCopy, stageLevels, spiritNeed, spiritCost, spiritOpen, efficiencyOf, spiritPair, readPanel, linesOf, attrPct, reqsOf, sockets, qualityFactor, hasKeystone, stonesOf, isWeapon, listOf, GEMS, TAGS, RES_CAP, APS_MIN, apsDefault, ATTR_NAME, RES_NAME };

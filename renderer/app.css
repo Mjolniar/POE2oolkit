@@ -175,9 +175,12 @@ tr[data-act]:hover, tr[data-do]:hover { background: var(--xt-bg-control); }
 .big .disc { width: 54px; height: 54px; border-width: 3px; }
 .cut .disc, .other .disc, .later .disc { background: none; border-style: dashed; color: inherit; }
 .gem.later { opacity: 0.6; }
+.gem.short { opacity: 0.8; }
+.gem.short span { color: var(--xt-bad); }
 .shut .disc { border: 1px solid var(--xt-line-strong); background: none; opacity: 0.5; }
 .key .g-have::before { background: var(--xt-dim); }
 .key .g-cut::before { box-sizing: border-box; background: none; border: 2px dashed var(--xt-warn); }
+.key .g-short::before { box-sizing: border-box; background: none; border: 2px dotted var(--xt-bad); opacity: 0.8; }
 .key li:last-child::before { content: none; }
 
 /* ---------- skill bar and the use of the skills ---------- */

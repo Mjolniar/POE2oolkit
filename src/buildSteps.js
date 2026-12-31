@@ -29,6 +29,7 @@ const guideParts = require('./guideParts');
 const gemData = require('./gemData');
 const { rowPlace } = require('./character');
 const ledger = require('./ledger');
+const canUse = require('./canUse');
 const { questRows, CAMPAIGN_LEVEL } = ledger;
 const routeCheck = require('./routeCheck');
 
@@ -318,6 +319,7 @@ const kindOf = (u, as) => (!u ? as : ['special', 'support', 'spirit'].find((k) =
 //   capacity  { str, dex, int: { need, have } }: the support gems of each colour, and how many the attributes allow (5 points each). have null: not known
 //   into    the skills a gem to cut goes in
 //   own     the gem in hand: { level, quality, from: 'copy' or 'typed', at }, or null. level and quality are null when not known
+// fit, state, lacks: what the character can use now (src/canUse.js), in the current stage. A gem with state 'no' waits for an attribute or for Spirit.
 function gemsOf(o, at) {
   const { build: b, player: p } = o, idx = stageOf(o, at), ph = b.phases[idx], prev = engine.stageBeside(b, idx, -1);
   const info = b.gemInfo || {}, owned = p.gemsOwned || {}, lv = p.level;
@@ -368,13 +370,35 @@ function gemsOf(o, at) {
     if (!r && home) rows.splice(rows.indexOf(home) + 1, 0, r = { skill: g.skill, set: '', tag: '', inside: home.skill, isNew: false, level: 0, locked: false, own: inHand(g.skill), attr: gemData.attrOf(g.skill, 'skill'), have: !!owned[g.skill], cut: 0, supports: [], step: '', type: true });
     if (r) Object.assign(r, { step: g.text.replace(' of ' + g.skill, '').replace(' in ' + g.skill, '').replace(g.skill + ' at ', '') + (g.puts && g.puts.instead && !/ in place of /.test(g.text) && r.supports.some((s) => s.name === g.puts.instead) ? ' (guide: ' + g.puts.instead + ')' : '') + ', ' + g.short, type: r.type || !!g.gem });
   }
+  const needs = (o.gear || {}).needs || null, H = idx === stageOf(o) && needs ? canUse.haveOf({ needs, level: lv, cap: p.supportCap, owned: rows.filter((r) => r.have).map((r) => r.skill), marked: marksOf(rows), stale: gearBehind(p) }) : null;
+  if (H) {
+    const main = ledger.mainSkill(b, ph);
+    for (const r of rows) {
+      const gate = sourceOf(o, H, r.skill) || (r.inside && sourceOf(o, H, r.inside)) || null;
+      if (!r.have && !r.locked && !(info[r.skill] || {}).special) r.fit = canUse.skillCheck(H, { name: r.skill, level: r.cut || 1 });
+      if (gate && (!r.fit || r.fit.state !== 'no')) r.fit = Object.assign({ lacks: [] }, r.fit, gate);
+    }
+    const plan = canUse.supportPlan(H, rows.map((r) => ({ skill: r.skill, have: r.have, main: r.skill === main, gate: r.fit && r.fit.state !== 'yes' ? r.fit : null, supports: r.supports })));
+    rows.forEach((r, i) => r.supports.forEach((s, j) => { const x = plan.get(i + '|' + j); if (x) s.fit = x; }));
+  }
+  // The state of a support gem in a skill of this stage.
+  const fitIn = (skill, name) => { for (const r of rows) { const s = r.skill === skill && r.supports.find((x) => x.name === name); if (s && s.fit) return s.fit; } return null; };
   const seen = new Set(), groups = { skill: [], spirit: [], support: [], special: [] };
   for (const g of gems) for (const name of [g.skill].concat(g.sups)) {
     if (seen.has(name)) continue;
     seen.add(name);
     const u = info[name], kind = kindOf(u, gems.some((x) => x.skill === name) ? 'skill' : 'support');
     const homes = kind === 'support' ? gems.filter((x) => x.sups.includes(name) && !guideParts.inSocket(p, x.skill, name)) : [], wait = homes.map((x) => laterIn(x, name)), first = homes.filter((x, k) => wait[k] === Math.min(...wait));
-    groups[kind].push({ name, kind, type: KIND[kind] || '', from: FROM[kind] || '', level: u ? u.tier || u.level || 0 : 0, later: homes.length ? Math.min(...wait) : later(name), into: homes.length ? first.concat(homes.filter((x) => !first.includes(x))).map((x) => x.skill) : kind === 'support' ? [] : hosted[name] ? [hosted[name]] : [] });
+    const g = { name, kind, type: KIND[kind] || '', from: FROM[kind] || '', level: u ? u.tier || u.level || 0 : 0, later: homes.length ? Math.min(...wait) : later(name), into: homes.length ? first.concat(homes.filter((x) => !first.includes(x))).map((x) => x.skill) : kind === 'support' ? [] : hosted[name] ? [hosted[name]] : [] };
+    if (H && !g.later) {
+      if (homes.length) {
+        const spots = first.map((x) => ({ skill: x.skill, fit: fitIn(x.skill, name) || { state: 'yes' } })), no = spots.filter((x) => x.fit.state === 'no'), lack = no.find((x) => x.fit.key), via = no.find((x) => x.fit.via);
+        Object.assign(g, { state: ['yes', 'maybe', 'no'].find((s) => spots.some((x) => x.fit.state === s)), ready: spots.filter((x) => x.fit.state !== 'no').map((x) => x.skill), held: no.map((x) => x.skill), check: (spots.find((x) => x.fit.state === 'maybe') || {}).fit || null, lacks: lack ? [lack.fit] : [], via: !lack && via ? via.fit.via : '' });
+        if (g.check && !g.check.key) g.via = g.check.via;
+        g.into = g.ready.concat(g.held, g.into.filter((s) => !first.some((x) => x.skill === s)));
+      } else { const r = rows.find((x) => x.skill === name && x.fit); if (r) Object.assign(g, { state: r.fit.state, lacks: r.fit.lacks, top: r.fit.top, needs: r.fit.needs, spirit: r.fit.spirit || null, via: r.fit.via || '' }); }
+    }
+    groups[kind].push(g);
   }
   groups.support.sort((x, y) => x.level - y.level);
   const cut = groups.skill.concat(groups.spirit, groups.support);
@@ -382,12 +406,30 @@ function gemsOf(o, at) {
   for (const [skill, l] of gemSpots(ph)) if (l.length > 1) { const g = cut.find((x) => x.name === skill); if (g) g.copies = l.length + ' gems: ' + l.map((x) => (x.host ? 'one in ' + x.host : 'one with its own supports')).reverse().join(', '); }
   const done = (g) => !!owned[g.name] && !(g.kind === 'support' && g.into.length), missing = cut.filter((g) => !done(g));
   const points = ((((o.gear || {}).needs || {}).attrs) || {}).have || {}, capacity = {};
-  for (const k of ['str', 'dex', 'int']) capacity[k] = { need: rows.reduce((n, r) => n + r.supports.filter((s) => s.attr === k).length, 0), have: points[k] == null ? null : Math.floor(points[k] / 5) };
+  for (const k of ['str', 'dex', 'int']) {
+    const s = H && H.attrs ? H.supports[k] : null; // the range of a total that is not known
+    capacity[k] = Object.assign({ need: rows.reduce((n, r) => n + r.supports.filter((x) => x.attr === k).length, 0), have: s ? (s.low === s.high ? s.low : null) : points[k] == null ? null : Math.floor(points[k] / 5) }, s && s.low !== s.high ? { low: s.low, high: s.high } : null);
+  }
   return {
     rows, notes, options, missing, capacity, special: groups.special.map((g) => g.name),
     have: cut.length - missing.length, need: cut.length, got: cut.filter(done).map((g) => g.name),
-    usable: missing.filter((g) => !g.later).map((g) => g.name)
+    usable: missing.filter((g) => !g.later && g.state !== 'no').map((g) => g.name)
   };
+}
+// A skill that no uncut gem gives: { state, via } while the character does not have it, else null. An ascendancy skill waits for the first ascendancy points.
+// The skill of an item is 'maybe' while no saved item has it: the saved gear can be older than the worn one.
+function sourceOf(o, H, skill) {
+  const k = gemData.skillOf(skill) || {}, p = o.player;
+  if (k.from === 'passive tree' && (k.ascendancy || []).length) return (p.taken || []).length && !(p.ascTaken || []).length ? { state: 'no', via: skill + ': it comes from the ascendancy' } : null;
+  return k.from === 'item' && H.C && Object.keys(H.C.equipped || {}).length && !ledger.isGranted(H.C, skill) ? { state: 'maybe', via: 'No saved item grants ' + skill } : null;
+}
+// True when the saved worn items are not the ones the character wears: an old copy, or the last scan found figures that they do not give.
+const gearBehind = (p) => ((p.worn || {}).slots || []).some((x) => x.name && x.state === 'old') || ((p.sheet || {}).refused || []).some((t) => /no split of the attribute passives/.test(t));
+// The support gems in the sockets of the skills in hand, for each attribute.
+function marksOf(rows) {
+  const n = { str: 0, dex: 0, int: 0 };
+  for (const r of rows) if (r.have) for (const s of r.supports) if (s.have && s.attr in n) n[s.attr]++;
+  return n;
 }
 // The gems of a stage: skill -> [{ host, sups }], one entry for each other gem it sits in and one for sockets of its own ('' as host). Rows for two weapon sets count together.
 function gemSpots(ph) {
@@ -558,6 +600,11 @@ function openGoals(o) {
   const ticks = o.player.endgame || {}, levels = o.player.gemLevels || {};
   return ((o.gear && o.gear.goals) || []).filter((g) => g.key !== 'passive' && g.key !== 'atlas' && !ticks['step:' + g.key] && !(g.serves && ticks['step:' + g.serves]) && !(g.gem && levels[g.gem] >= g.level));
 }
+// What the attributes and the Spirit say about a gem of the list that can be cut.
+function useText(g) {
+  const S = g.spirit, c = g.check, list = g.state !== 'maybe' || g.via ? [] : c ? [canUse.NAME[c.key] + ' ' + c.need] : Object.entries(g.needs || {}).map(([k, n]) => canUse.NAME[k] + ' ' + n);
+  return line(g.via, S && 'Reserves ' + S.cost + ' Spirit, ' + S.free + ' free' + (S.off ? '. Turn off ' + S.off + ' Spirit of other skills first' : ''), list.length && 'Needs ' + list.join(' and ') + '. The total is not known: scan the character panel');
+}
 // The gold for a refund: the figure of the character level, or of the nearest level under it.
 const goldText = (gold, level) => { const at = Object.keys(gold || {}).map(Number).filter((l) => l <= level).pop(); return at ? gold[at].toLocaleString('en-US') + ' gold' + (at < level ? ' at level ' + at : '') : 'gold not measured'; };
 // In the campaign the gems, the passives and the quests come before a search on the trade site. The gem of the main skill comes first.
@@ -574,9 +621,10 @@ function stepsOf(o) {
   const keeps = (name) => !!name && rows.some((g) => g.keep && g.name === name);
 
   const it = o.item, r = it && it.result;
-  if (r && now - it.at < ITEM_FOR && !r.isWorn && ['upgrade', 'unique'].includes(r.verdict) && (!keeps(r.against) || r.against === it.name)) {
+  if (r && now - it.at < ITEM_FOR && !r.isWorn && (['upgrade', 'unique'].includes(r.verdict) || r.wait) && (!keeps(r.against) || r.against === it.name)) {
     // place: where the button saves the item. Without one the user picks a ring or a charm on the page.
-    add(100, 'Gear', 'Wear ' + it.name, { note: (r.slotLabel || r.slot) + (r.pctEq != null ? ', ' + r.pctEq + '% over ' + (r.against || 'the worn item') : ''), sub: r.flask ? 'flasks' : 'gear', act: r.place ? { type: 'equip', label: 'Save as worn', slot: r.place } : undefined });
+    if ((r.cannot || []).length) add(47, 'Gear', 'Keep ' + it.name + ' for later', { note: line(canUse.lackText(r.cannot), ...r.cannot.map(canUse.wayText)), sub: r.flask ? 'flasks' : 'gear' });
+    else add(100, 'Gear', 'Wear ' + it.name, { note: (r.slotLabel || r.slot) + (r.pctEq != null ? ', ' + r.pctEq + '% over ' + (r.against || 'the worn item') : ''), sub: r.flask ? 'flasks' : 'gear', act: r.place ? { type: 'equip', label: 'Save as worn', slot: r.place } : undefined });
   }
   const z = o.zone;
   if (z) {
@@ -602,6 +650,7 @@ function stepsOf(o) {
   const since = !sh.res || N.resFrom === 'panel' ? '' : N.resStale ? 'The worn items or the passives changed after the last scan' : sh.resLevel ? 'The last scan is from level ' + sh.resLevel : '';
   if (off.length) add(early ? EARLY.resistance : 93, 'Totals', 'Check the resistances of the last scan', { kind: 'warn', sub: '', act: { type: 'resUse', label: 'Use the panel' }, hint: 'The figures of the last scan count from now on',
     note: line(...off.map((e, k) => (k ? '' : 'The panel gives ') + NAME[e] + ' resistance ' + N.resOff.res[e] + '%, the saved items give ' + Math.round(N.res[e]) + '%'), 'Copy the worn items and jewels again. When the panel is right, press Use the panel') });
+  else if ((gear.needs || {}).loose && !(p.capture && p.capture.mine)) add(early ? EARLY.resistance : 93, 'Totals', 'Copy the worn gear again', { kind: 'warn', note: 'The attributes of the panel do not fit the saved items. The panel counts until then', sub: 'gear', act: { type: 'captureStart', label: 'Capture gear' } });
   else if (guess.length) add(early ? EARLY.resistance : 93, 'Totals', 'Scan the character panel', { kind: 'warn', sub: '', note: line(since, 'Press C in the game, then Scan: ' + guess[0] + ' is an estimate', guess.length > 1 && 'Estimates too: ' + guess.slice(1).join(', ')), act: { type: 'scanGems', label: 'Scan', from: 'button' }, hint: 'Reads the game screen. The character panel has to be open in the game' });
   // A weapon row without a place in the character record can not be saved: the third weapon set of a guide.
   const places = (p.worn || {}).slots, canSave = (g) => !places || !/^(?:weapon|offhand)/.test(g.slot) || places.some((x) => x.slot === rowPlace(g.slot, places));
@@ -623,7 +672,7 @@ function stepsOf(o) {
   const gold = (goals.find((g) => g.key === 'passive') || {}).gold, change = (n) => { const at = gold && Object.keys(gold).map(Number).filter((l) => l <= p.level).pop(); return at ? Math.round(gold[at] * n / 2).toLocaleString('en-US') + ' gold' : ''; };
   for (const x of gone.length ? [] : plan.nodes || []) {
     const from = x.from.map((f) => (x.from.length > 1 ? f.n + ' ' : '') + NAME[f.key]).join(' and ');
-    add(86, 'Attributes', 'Set ' + count(x.n, 'attribute node').replace(/^(\d+) /, '$1 ' + (x.from.length > 1 ? '' : from + ' ')) + ' to ' + NAME[x.to] + (x.from.length > 1 ? ': ' + from : ''), { kind: 'warn', note: line(NAME[x.to] + ' ' + x.have + ' of ' + x.need + (x.check ? '' : ' for ' + String(((gear.needs || {}).needWhy || {})[x.to] || 'the gems').split('. ')[0]), change(x.n), x.check && 'Check first: ' + x.check), sub: 'tree' });
+    add(86, 'Attributes', 'Set ' + count(x.n, 'attribute node').replace(/^(\d+) /, '$1 ' + (x.from.length > 1 ? '' : from + ' ')) + ' to ' + NAME[x.to] + (x.from.length > 1 ? ': ' + from : ''), { kind: 'warn', note: line(NAME[x.to] + ' ' + x.have + ' of ' + x.need + (x.check ? '' : ' for ' + String(((gear.needs || {}).needWhy || {})[x.to] || 'the gems').split('. ')[0]), change(x.n), x.check && 'Check first: ' + x.check, x.guess && 'Which nodes these are is not known: read them on the tree. The next free attribute nodes can go to ' + NAME[x.to] + ' too'), sub: 'tree' });
   }
   const A = attrsOf(o), short = A && !gone.length ? ATTR.filter((k) => A[k].short && !(plan.nodes || []).some((x) => x.to === k)) : [];
   if (short.length) add(75, 'Attributes', short.map((k) => NAME[k] + ' ' + (A.known ? A[k].have : A[k].high + ' at most') + ' of ' + A[k].need).join(', '), { kind: 'warn', note: short.filter((k) => A[k].why).map((k) => NAME[k] + ' for ' + A[k].why).concat(A.from === 'panel' ? 'From the character panel' : 'Estimate, gear included').join('. ') });
@@ -669,8 +718,12 @@ function stepsOf(o) {
   if (C1) add(64, 'Charm', C1.names.join(', '), { note: C1.note, sub: 'flasks' });
   if (J.jewel && !openGoals(o).some((g) => g.slot === 'jewel')) add(63, 'Jewel', J.jewel.name, { note: line(J.jewel.lines.slice(0, 4).join(', '), J.jewel.more && count(J.jewel.more, 'more jewel') + ' of the guide open'), sub: 'gear' });
   if (J.anoint) add(62, 'Anointment', J.anoint.names.join(', '), { note: J.anoint.known ? line('Anoint the amulet', J.anoint.now.length ? 'Now: ' + J.anoint.now.join(', ') : 'It has none') : 'Anoint the amulet. The worn amulet is not saved', sub: 'gear' });
-  const G = gemsOf(o, idx), main = early ? ledger.mainSkill(b, ph) : '', own = main ? [main].concat(...((gemSpots(ph).get(main) || []).map((x) => x.sups))) : [], can = G.missing.filter((g) => !g.later), cut = can.find((g) => own.includes(g.name) && g.name === main) || can.find((g) => own.includes(g.name)) || can[0];
-  if (cut && !other.length) add(own.includes(cut.name) ? EARLY.main : 60, cut.type || 'Gem', 'Cut ' + cut.name + (cut.into && cut.into.length ? ' for ' + cut.into[0] + (cut.into.length > 1 ? ' and ' + (cut.into.length - 1) + ' more' : '') : '') + ' (' + [(cut.type || '').toLowerCase(), cut.level && 'level ' + cut.level].filter(Boolean).join(', ') + ')', { note: cut.from + (cut.level ? ', level ' + cut.level + ' or higher' : '') + (cut.into && cut.into.length ? '. Put ' + (cut.into.length > 1 ? 'one in each: ' : 'it in ') + cut.into.join(', ') : ''), sub: 'gems' });
+  const G = gemsOf(o, idx), main = early ? ledger.mainSkill(b, ph) : '', own = main ? [main].concat(...((gemSpots(ph).get(main) || []).map((x) => x.sups))) : [], open1 = G.missing.filter((g) => !g.later), can = open1.filter((g) => g.state !== 'no'), held = open1.filter((g) => g.state === 'no'), sure = (g) => g.state !== 'maybe', mine = (g) => own.includes(g.name);
+  const cut = can.find((g) => mine(g) && g.name === main) || can.find((g) => mine(g) && sure(g)) || can.find(mine) || can.find(sure) || can[0], into = cut ? cut.ready || cut.into || [] : [];
+  if (cut && !other.length) add(own.includes(cut.name) ? EARLY.main : 60, cut.type || 'Gem', 'Cut ' + cut.name + (into.length ? ' for ' + into[0] + (into.length > 1 ? ' and ' + (into.length - 1) + ' more' : '') : '') + ' (' + [(cut.type || '').toLowerCase(), cut.level && 'level ' + cut.level].filter(Boolean).join(', ') + ')', { note: line(cut.from + (cut.level ? ', level ' + cut.level + (cut.top > 0 && cut.top < ledger.maxGemLevel(p.level) ? ' to ' + cut.top : ' or higher') : ''), into.length && 'Put ' + (into.length > 1 ? 'one in each: ' : 'it in ') + into.join(', '), useText(cut)), sub: 'gems' });
+  // The first gem that waits. The Attributes step has the figure of the whole stage.
+  const stop = held.find(mine) || held[0];
+  if (stop && !other.length) add(45, 'Gem', 'Not yet: ' + stop.name + ((stop.held || []).length ? ' for ' + stop.held[0] : '') + (held.length > 1 ? ' and ' + count(held.length - 1, 'more gem') : ''), { note: stop.via && !(stop.lacks || []).length ? stop.via : line(canUse.lackText(stop.lacks), ...(stop.lacks || []).map(canUse.wayText)), sub: 'gems' });
   const C = checksOf(o), open = C.rows.filter((x) => !x.done && !x.step), todo = open.find((x) => x.here) || open[0];
   if (todo) add(50, o.player.level >= ENDGAME ? 'Checklist' : 'Quest', todo.text, { note: todo.note, act: todo.act ? { type: todo.act, key: todo.key, label: 'Done' } : null });
   if (!rows.some((g) => !g.empty)) { if (!(p.capture && p.capture.mine)) add(!goals.some((g) => /^piece:/.test(g.key)) ? 35 : early ? EARLY.save : 87, 'Gear', /* goals of the build data have no gain without saved gear */ 'Save your worn gear', { note: 'Upgrade steps need it', sub: 'gear', act: { type: 'captureStart', label: 'Capture gear' } }); }

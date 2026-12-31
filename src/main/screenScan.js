@@ -22,7 +22,7 @@ const OCR_WAIT = 20000;
 const SIDE = 2590;             // the text recognition leaves out a picture with a side over 2600 px
 const OVERLAP = 80;            // each piece of a half goes this far over the middle, so no line is cut in both
 const STRIP = { times: 4, width: 2400 }; // how far a strip of the character panel is enlarged
-const LABEL = /^resistances$/i;
+const LABEL = /^resistances$/i, TOP = /^strength$/i;
 const NO_SHOT = 'no picture of the screen in 10 seconds';
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -68,11 +68,47 @@ function makeScreenScan(d) {
     }
   }
 
+  // The panel with the attributes as a list at its top (screenRead.partOf). Returns { res, attrs }, or null when the three attributes are not there.
+  async function readList(img, file, label, top) {
+    const part = async (word, name, times) => {
+      const at = word && screenRead.partOf(word, name), box = at && cut(img, ...at, { width: 20, height: 12 });
+      if (!box) return { words: [], height: 1 };
+      const big = enlarge(box, times, STRIP.width);
+      return { words: screenRead.parseBoxes((await readText(big, file.replace(/\.png$/, '-' + name + times + '.png'), true)) || ''), height: big.getSize().height };
+    };
+    let attrs = null;
+    for (const [word, times] of [[top, STRIP.times], [label, STRIP.times], [top || label, 3]]) {
+      if (!word) continue;
+      const p = await part(word, 'attrs', times);
+      attrs = screenRead.readAttrRows(p.words, p.height);
+      if (attrs) break;
+    }
+    if (!attrs) return null;
+    const res = {}, raw = [];
+    for (const side of ['left', 'right']) for (const times of [STRIP.times, 2]) {
+      const p = await part(label, side, times), got = screenRead.readResColumn(p.words, p.height, side);
+      raw.push(side + ' ' + times + ': ' + (p.words.map((w) => w.text).join(' ') || '(nothing)'));
+      for (const [k, v] of Object.entries(got)) if (!(k in res)) res[k] = v;
+      if (Object.keys(got).length === 2) break;
+    }
+    keep('last-scan-resists.txt', [new Date().toISOString(), ...raw, '--- attributes ---', JSON.stringify(attrs), '--- resistances ---', JSON.stringify(res)].join('\n'));
+    return { res: Object.keys(res).length ? res : null, attrs };
+  }
+
+  // The figures over the Mana globe, in the lower right corner of the screen.
+  const GLOBE = [0.81, 0.69, 1, 0.86];
+  async function readGlobe(img, i) {
+    const { width, height } = img.getSize(), box = cut(img, ...GLOBE.map((n, k) => n * (k % 2 ? height : width)), { width: 40, height: 40 });
+    return box ? (await readText(enlarge(box, 3, STRIP.width), path.join(os.tmpdir(), 'poe2-overlay-scan-' + i + '-globe-' + Date.now() + '.png'))) || '' : '';
+  }
+
   // The figures of the character panel are small. The label over them gives the place of the row: the row and the circles of the attributes
   // on its right side are cut out, enlarged and read again. Returns { res, attrText }, or null when the label is not found.
   async function readPanel(img, file) {
     const words = screenRead.parseBoxes((await readText(img, file, true)) || ''), label = words.find((w) => LABEL.test(w.text));
     if (!label) return null;
+    const list = await readList(img, file, label, words.find((w) => TOP.test(w.text)));
+    if (list) return list;
     const { x, y, w, h } = label, named = (part) => file.replace(/\.png$/, '-' + part + '.png');
     const row = cut(img, x - w * 0.65, y + h * 0.9, x + w * 1.65, y + h * 3.4, { width: 20, height: 8 });
     if (!row) return null;
@@ -83,6 +119,7 @@ function makeScreenScan(d) {
     return { res: screenRead.readResistWords(screenRead.parseBoxes(rowText)), attrText };
   }
 
+  const PANEL = /\bSUPPORT GEM CAPACITY\b/i;
   // Reads one half in an upper and a lower piece, each enlarged up to two times. Returns { text, panel }. A piece that is not read ends the scan.
   async function readHalf(img, i) {
     const size = img.getSize(), height = Math.min(size.height, Math.round(size.height / 2) + OVERLAP), texts = [];
@@ -96,7 +133,8 @@ function makeScreenScan(d) {
     }
     keep('last-scan-p' + (i + 1) + '.jpg', img.resize({ width: Math.round(size.width / 2) }).toJPEG(70));
     if (texts.length < 2) throw new Error('Windows OCR: ' + lastError.split(/\r?\n/)[0].slice(0, 120));
-    return { text: texts.map((t) => t + '\n').join(''), panel };
+    const all = texts.map((t) => t + '\n').join('');
+    return { text: all, panel, globe: panel || PANEL.test(all) ? await readGlobe(img, i) : '' };
   }
 
   // The gems of the guide the player does not have yet, in the order of the stages. The optional ones come last.
@@ -122,10 +160,10 @@ function makeScreenScan(d) {
   }
 
   // Spirit on the screen: free and total. The difference is reserved.
-  function takeSpirit(i, text, hud) {
-    const known = (gearPlan.summaryOf(d.needsFor(i)) || {}).spirit;
-    if (!known) return false;
-    const near = hud.spirit && Math.abs(hud.spirit.max - known.total) <= 15 ? { total: hud.spirit.max, reserved: hud.spirit.max - hud.spirit.now } : null, read = ledger.spiritPair(text, known.total) || near;
+  function takeSpirit(i, text, hud, globe, panelTotal) {
+    const known = (gearPlan.summaryOf(d.needsFor(i)) || {}).spirit, over = screenRead.spiritOver(globe, panelTotal || (known && known.total) || 0);
+    if (!known && !over) return false;
+    const near = over ? { total: over.total, reserved: over.reserved } : hud.spirit && Math.abs(hud.spirit.max - known.total) <= 15 ? { total: hud.spirit.max, reserved: hud.spirit.max - hud.spirit.now } : null, read = over ? near : ledger.spiritPair(text, known.total) || near;
     if (!read) return false;
     state().players[i].spirit = { reserved: read.reserved, total: read.total, at: Date.now() };
     return true;
@@ -152,21 +190,22 @@ function makeScreenScan(d) {
   }
 
   // The skills panel is open and has no gem of the guide: the skills on it.
-  const PANEL = /\bSUPPORT GEM CAPACITY\b/i;
   function skillsOnly(text, hits, seenOld) {
     if (hits.length || seenOld.length || !PANEL.test(text)) return '';
     const seen = gemScan.findGems(text, Object.keys(gemData.GEMS.skills || {}));
     return 'Skills panel read. No gem of the guide on it' + (seen.length ? ': ' + seen.slice(0, 6).join(', ') : '') + '.';
   }
   // The text of one half goes to its player. While another character plays, nothing of it is saved. Returns the rewards to show or null.
-  function take(i, { text, panel }, img) {
+  function take(i, { text, panel, globe }, img) {
     const p = state().players[i], other = d.otherPlays(), extra = [];
-    const sheet = screenRead.readCharSheet(panel && panel.attrText ? text + '\n' + panel.attrText : text, panel ? panel.res : null), hud = screenRead.readHud(text, { level: p.level });
+    const sheet = screenRead.readCharSheet(panel && panel.attrText ? text + '\n' + panel.attrText : text, panel ? panel.res : null, panel ? panel.attrs : null), hud = screenRead.readHud(text, { level: p.level });
     const read = !other && (sheet || hud.life || hud.mana) ? d.scanSheet(i, sheet, hud) : null;
     if (read) extra.push(...read.said);
     const hits = other ? [] : gemScan.findGems(text, scanCandidates(i));
     if (!other) {
-      try { if (takeSpirit(i, text, hud)) extra.push('Spirit'); } catch (e) { exitLog('Spirit of the scan not read ' + ((e && e.message) || e)); }
+      try { if (takeSpirit(i, text, hud, globe, sheet && sheet.spirit) && !extra.includes('Spirit')) extra.push('Spirit'); } catch (e) { exitLog('Spirit of the scan not read ' + ((e && e.message) || e)); }
+      const caps = screenRead.readCapacity(text);
+      if (caps) { p.supportCap = { caps, at: Date.now(), level: p.level }; extra.push('support gem capacity'); }
       const points = screenRead.readPassivePoints(text);
       if (points) { p.treePoints = pointsSeen(i, points); extra.push(points.unspent + ' unspent point' + (points.unspent === 1 ? '' : 's')); }
       const quests = takeQuests(text);

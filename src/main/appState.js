@@ -468,7 +468,7 @@ function sections(ctx) {
       checks: steps.checksOf(o), note: ph.note || '', tips: b.tips || [], session: sessionOf(i),
       gear: {
         rows: gearRows(o, at, at === live, i, list), runes: steps.guideGear(b, at).filter((g) => g.runes).map((g) => ({ label: g.label, item: g.item, runes: g.runes })), live: at === live, saved: (W.slots || []).some((x) => x.name), settings: /^(spell|minion)$/.test(styleOf(b)) ? null : W.settings || null, copied: copiedOf(ctx.lastItem(), i, b),
-        guide: named(((o.gear || {}).guide || {})[at]), summary: (at === live && useOf((o.gear || {}).summary)) || null, profile: (at === live && (o.gear || {}).profile) || null,
+        guide: named(((o.gear || {}).guide || {})[at]), summary: (at === live && useOf((o.gear || {}).summary)) || null, profile: (at === live && (o.gear || {}).profile) || null, next: at === live && ctx.nextPiece ? ctx.nextPiece(i) : null,
         capture: p.capture && p.capture.mine ? { saved: p.capture.saved, need: p.capture.need, next: p.capture.next, nextLabel: p.capture.nextLabel, hint: p.capture.hint || '', message: p.capture.message, question: p.capture.question || null, complete: p.capture.complete } : null
       },
       // hint: the need without a typed figure

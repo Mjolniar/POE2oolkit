@@ -10,6 +10,7 @@ const engine = require('../engine');
 const character = require('../character');
 const guideParts = require('../guideParts');
 const scanFit = require('../scanFit');
+const nextPiece = require('../nextPiece');
 
 const TRADE = /^https:\/\/www\.pathofexile\.com\/trade2\//;
 const ATTR = ['str', 'dex', 'int'];
@@ -173,6 +174,11 @@ function makeActions(d) {
     }, (a) => RES.includes(a.k)),
     // Opens the trade site in the browser with a search for this slot (gearPlan.search). The program sends no search.
     trade: plain((a, i) => d.openSlotSearch(i, String(a.slot), +a.idx || 0), (a) => !!a.slot),
+    // The next slot of the button "Find next piece of gear", its highest price, and the list from its start.
+    nextPiece: saved((a, i) => d.openNextPiece(i)),
+    nextMax: saved((a, i, p) => { const v = +String(a.value).replace(',', '.'), n = store(p, 'nextPiece'); if (v > 0) n.max = Math.min(99999, Math.round(v * 100) / 100); else delete n.max; }),
+    nextCur: saved((a, i, p) => { store(p, 'nextPiece').cur = String(a.value); }, (a) => Object.keys(nextPiece.CURRENCY).includes(a.value)),
+    nextStart: saved((a, i, p) => { const n = store(p, 'nextPiece'); delete n.done; delete n.last; }),
     // The same for a step of the goals. key: the step, id: one of its items. The address comes from data/gear-goals.json, never from the page.
     stepTrade: plain((a, i) => d.openStepSearch(i, String(a.key), a.id == null ? undefined : String(a.id)), (a) => /^[\w:]{1,40}$/.test(a.key) && (a.id == null || /^\w{1,20}$/.test(a.id))),
     // What a taken attribute node gives: s, d or i, read in the game by the user. The log does not state it. The same value again takes it back.

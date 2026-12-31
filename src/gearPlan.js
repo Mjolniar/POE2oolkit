@@ -10,6 +10,7 @@ const eng = require('./engine');
 const tradeLink = require('./tradeLink');
 const itemText = require('./itemText');
 const ledger = require('./ledger');
+const canUse = require('./canUse');
 const swapScore = require('./swapScore');
 const scanFit = require('./scanFit');
 const gemData = require('./gemData');
@@ -1095,9 +1096,10 @@ function pieceSearch(o) {
   const cat = (row.piece.cls && categoryOfClass(row.piece.cls, slot)) || categoryAt(build, slot, worn, phase), query = { status: { option: 'securable' }, stats: [], filters: {} }, tf = cat ? { category: { option: cat } } : {};
   const done = (text, asks) => {
     if (Object.keys(tf).length) query.filters.type_filters = { filters: tf };
-    if (level) query.filters.req_filters = { filters: { lvl: { max: level } } };
+    const req = reqFilters(o.needs, slot, worn, WEAPON_SLOTS.has(slot), level, !!query.name);
+    if (Object.keys(req.filters).length) query.filters.req_filters = { filters: req.filters };
     const body = { query, sort: { price: 'asc' } };
-    return { url: tradeLink.urlFor(o.league, body), text, body, asks };
+    return { url: tradeLink.urlFor(o.league, body), text, body, asks: req.text ? (asks || []).concat(req.text) : asks };
   };
   if (!piece.pick.length && !piece.uniques.length) { query.type = piece.base.name || piece.base.guide; query.stats.push({ type: 'and', filters: [] }); return done(label + ', ' + query.type, [query.type]); }
   if (!piece.pick.length) { const text = nameWith(piece.uniques[0], piece.keys); uniqueQuery(query, piece.uniques[0], piece.keys); return done(label + ', ' + text, [text]); }
@@ -1311,6 +1313,11 @@ function slotAt(item, build, phase) {
 }
 // The off-hand of the other set has no figure: the damage counts the main hand alone. True for an item that goes there.
 const isOther = (slot, item) => slot === 'weapon3' && !isArm(item);
+// [{ key: 'level' | 'str' | 'dex' | 'int', need, have, most }] of an item the character cannot equip now, [] for one it can. worn: the piece that comes off.
+function cannotEquip(item, level, needs, slot, worn) {
+  const req = item.req || {}, lim = canUse.itemLimits(needs, slot, worn, WEAPON_SLOTS.has(asSlot(slot, item))), most = !!(needs && needs.attrs && needs.attrs.known === false), own = ledger.itemSums(item, slot).stats;
+  return ((req.level || 0) > level ? [{ key: 'level', need: req.level, have: level }] : []).concat(!lim || own.no_req_own || own.no_req_all ? [] : ATTR.filter((k) => lim[k] != null && (req[k] || 0) > lim[k]).map((k) => ({ key: k, need: req[k], have: lim[k], most })));
+}
 const ATTR_FALLS = /^\S+ falls by |Read your gems first$/; // the risks that name no gem of the guide: an attribute that falls
 function judge(item, build, player) {
   const level = player.level;
@@ -1383,13 +1390,15 @@ function judge(item, build, player) {
   // A must-have of the guide with a lower roll.
   if (!goal) notes.push(...r.rows.filter((x) => x.must && !FLAG.has(x.key) && x.cov >= 0.5 && x.cov < 0.75).map((x) => 'Must-have under the figure of the guide: ' + x.label + ' ' + x.have + x.unit + ' of ' + x.want + x.unit));
   if (missingMust) notes.push('Missing a must-have mod');
-  if (verdict === 'upgrade' ? missingMust || (hasWorn && ((item.req || {}).level || 0) > level) : verdict === 'good' && missingMust) verdict = 'side';
+  // What the character lacks to equip it now: the level or an attribute.
+  const cannot = cannotEquip(item, level, needs, slot, best ? best.x : null), wait = cannot.length > 0 && (verdict === 'upgrade' || verdict === 'unique') && !missingMust;
+  if (verdict === 'upgrade' ? cannot.length > 0 || missingMust || (hasWorn && ((item.req || {}).level || 0) > level) : verdict === 'good' && missingMust) verdict = 'side';
   // A white item of the right type is a crafting base.
   if (item.rarity === 'Normal' && verdict === 'skip' && fit !== 'off') verdict = 'base';
   const matched = r.rows.map((x) => ({ text: FLAG.has(x.key) ? x.label : x.label + ' ' + (x.unit ? x.have + x.unit + ' of ' + x.want + x.unit : x.have + ' of ' + x.want), must: x.must, ok: x.cov >= 0.75 }));
   const out = {
     kind: 'item', verdict, title: item.name, slot, slotLabel: eng.SLOT_LABEL[slot] || slot,
-    pctEq, pctTarget: r.grade, matched, notes, total: round(power(item, build, slot, {})), hasEquipped: hasWorn
+    pctEq, pctTarget: r.grade, matched, notes, total: round(power(item, build, slot, {})), hasEquipped: hasWorn, ...(cannot.length ? { cannot, wait } : null)
   };
   if (best) Object.assign(out, { damage: best.f.damage, damageRange: best.f.damageRange, survival: best.f.survival, trade: best.f.trade && verdict === 'side', breaks: best.f.breaks, fixes: best.f.fixes, left: best.f.left, risks: best.f.risks, against: best.x.name, idx: best.idx, by: best.by, change: best.f.ledger });
   return out;
@@ -1521,11 +1530,13 @@ const SPIRIT_SLOTS = new Set(['body', 'amulet']);
 // the nodes. The other attributes stay at their need. check: a gem with no known level needs more than the rest leaves from this level on, or ''.
 function nodeFix(needs) {
   const A = needs && needs.attrs, out = [];
-  if (!A || A.known === false || !A.use || !A.have) return out;
-  const nodes = Object.assign({}, A.use), have = Object.assign({}, A.have);
+  if (!A || A.known === false || (!A.use && !needs.loose) || !A.have) return out;
+  // A scan with no split (scanFit): each attribute can have all of the passives, together not more than were taken.
+  let room = A.use ? Infinity : A.count || 0;
+  const nodes = A.use ? Object.assign({}, A.use) : Object.fromEntries(ATTR.map((k) => [k, room])), have = Object.assign({}, A.have);
   for (const k of ATTR) {
     const n = Math.ceil(((A.need[k] || 0) - mostOf(A, k)) / 5), from = {}, open = [];
-    if (!(n > 0)) continue;
+    if (!(n > 0) || n > room) continue;
     let left = n;
     const take = (floor, j, x) => { const c = Math.max(0, Math.min(left, nodes[j] - (from[j] || 0), Math.floor((have[j] - 5 * (from[j] || 0) - floor) / 5))); if (c) { from[j] = (from[j] || 0) + c; left -= c; if (x) open.push(x); } };
     const others = ATTR.filter((j) => j !== k).map((j) => ({ j, x: needs.ledger ? openNeed(needs.ledger, j, have[j]) : null })).sort((p, q) => have[q.j] - (A.need[q.j] || 0) - have[p.j] + (A.need[p.j] || 0));
@@ -1533,7 +1544,8 @@ function nodeFix(needs) {
     for (const { j, x } of others) take(A.need[j] || 0, j, x);
     if (left > 0) continue;
     for (const j of Object.keys(from)) { nodes[j] -= from[j]; have[j] -= 5 * from[j]; }
-    out.push({ to: k, have: round(A.have[k]), need: A.need[k], n, from: Object.entries(from).map(([key, c]) => ({ key, n: c })), check: open.map((x) => ledger.shown(x.gems[0]) + (x.gems.length > 1 ? ' and ' + (x.gems.length - 1) + ' more' : '') + ' under gem level ' + x.level).join(', ') });
+    room -= n;
+    out.push({ to: k, have: round(A.have[k]), need: A.need[k], n, ...(A.use ? null : { guess: true }), from: Object.entries(from).map(([key, c]) => ({ key, n: c })), check: open.map((x) => ledger.shown(x.gems[0]) + (x.gems.length > 1 ? ' and ' + (x.gems.length - 1) + ' more' : '') + ' under gem level ' + x.level).join(', ') });
   }
   return out;
 }
@@ -1686,6 +1698,13 @@ function searchPlace(build, phase, o, slot, worn) {
 }
 const idOf = (key, own) => (/^pseudo\./.test(STAT_ID[key] || '') || !own[key] ? [STAT_ID[key]].filter(Boolean) : own[key]);
 // The most a search asks of a line the row names: the lowest roll of the best tier at this level. Infinity: the tiers are not known.
+const REQ_MOST = 200; // no item asks for more of an attribute
+// What the character can equip, as filters of the trade site: its level and its attributes without the piece that comes off. text: the attributes as a line.
+// named: the search is for one unique. Its requirements are fixed, so they are named and hide no listing.
+function reqFilters(needs, slot, worn, weapon, level, named) {
+  const lim = canUse.itemLimits(needs, slot, worn, weapon), keys = lim ? ATTR.filter((k) => lim[k] != null && lim[k] < REQ_MOST) : [];
+  return { filters: Object.assign(level ? { lvl: { max: level } } : {}, named ? null : Object.fromEntries(keys.map((k) => [k, { max: lim[k] }]))), text: keys.length ? (named ? 'Not in the search: the character can equip ' : 'Requirements up to ') + keys.map((k) => labelOf(k) + ' ' + lim[k]).join(', ') : '' };
+}
 const reachMaps = new Map();
 function reachOf(cls, key, level) {
   if (!reachMaps.has(cls)) {
@@ -1740,9 +1759,10 @@ function search(o) {
     if (cat) tf.category = { option: cat };
     if (!query.name) tf.rarity = { option: 'nonunique' };
     if (Object.keys(tf).length) query.filters.type_filters = { filters: tf };
-    if (level) query.filters.req_filters = { filters: { lvl: { max: level } } };
+    const req = reqFilters(needs, slot, worn, WEAPON_SLOTS.has(kind), level, !!query.name);
+    if (Object.keys(req.filters).length) query.filters.req_filters = { filters: req.filters };
     const body = { query, sort: { price: 'asc' } }, warn = warns.join('. ') || null;
-    return { url: tradeLink.urlFor(o.league, body), text: text + (warn ? '. ' + warn : ''), body, asks: asks.concat(level ? 'Level ' + level + ' or lower' : []), warn };
+    return { url: tradeLink.urlFor(o.league, body), text: text + (warn ? '. ' + warn : ''), body, asks: asks.concat(level ? 'Level ' + level + ' or lower' : [], req.text || []), warn };
   };
   if (w.unique && !(worn && worn.rarity === 'Unique' && eng.uniqueName(worn.name).toLowerCase() === w.unique.toLowerCase() && !keysLeft(worn, w.keys).length)) {
     uniqueQuery(query, w.unique, w.keys);
@@ -1985,6 +2005,7 @@ function needsOf(o) {
     }
     need = Object.fromEntries(ATTR.map((k) => [k, needs[k].need]));
   }
+  if (o.sheet && o.sheet.loose && o.tree) o.sheet = scanFit.refit(o.sheet, { tree: o.tree, gear: sums });
   const solved = !!(o.sheet && (o.sheet.split || o.sheet.nodes));
   let tree = o.tree || null;
   if (tree && count && (solved || !(o.sheet && o.sheet.attrs))) {
@@ -1997,12 +2018,18 @@ function needsOf(o) {
   } else if (o.sheet && o.sheet.attrs) {
     const have = Object.assign({ str: 0, dex: 0, int: 0 }, o.sheet.attrs);
     const sa = o.sheet.gearAttr;
-    if (sa && count) for (const k of ATTR) {
+    // The saved gear did not give the attributes of the panel (scanFit.refit): the panel counts. A change of the saved gear since then can be a
+    // later copy of the same item, so it moves no figure. A passive taken after the scan can be any attribute.
+    if (o.sheet.loose) {
+      const was = new Set(((o.sheet.solve || {}).ids) || []), more = ((o.tree || {}).attrIds || []).filter((id) => !was.has(id)).length;
+      out.loose = true;
+      out.attrs = { have, need, flex: more, count: t.count || 0 }; out.attrFrom = 'panel';
+    } else if (sa && count) for (const k of ATTR) {
       // Percent lines on an attribute raise the whole sum: once with the lines at the scan, once with the lines now.
       const p1 = pct(k), p0 = o.sheet.attrPct ? o.sheet.attrPct[k] || 0 : p1;
       have[k] = p0 || p1 ? round((have[k] / (1 + p0 / 100) + gear[k] - (sa[k] || 0)) * (1 + p1 / 100)) : have[k] + gear[k] - (sa[k] || 0);
     }
-    out.attrs = { have, need, flex: 0 }; out.attrFrom = 'panel';
+    if (!out.loose) { out.attrs = { have, need, flex: 0 }; out.attrFrom = 'panel'; }
   }
   if (needs) {
     out.ledger = ledger.model({
@@ -2059,4 +2086,6 @@ function summaryOf(needs) {
   };
 }
 
-module.exports = { fresh, goalsOf, isKept, goalSteps, goalList, stepSearch, withGoalGems, goalGems, stageGems, priceOf, listOf, itemStats, fold, wants, wantText, rate, baseFit, fixesFor, weakRolls, deadMods, dpsOf, power, without, compare, judge, check, plan, openOf, askedIn, search, treeTotals, gearTotals, needsOf, modelOf, summaryOf, styleOf, labelOf, STAT_ID, CAP };
+// For src/nextPiece.js.
+const parts = { forStage, weightOf, levelKeysOf, classAt, categoryAt, kindAt, idsAt, idOf, reachOf, sidesOf, reqFilters, leastOf, defProps, PIECE_CLASS, DEF_FIELD, LOCAL_DEF, WEAPON_LOCAL };
+module.exports = { parts, fresh, goalsOf, isKept, goalSteps, goalList, stepSearch, withGoalGems, goalGems, stageGems, priceOf, listOf, itemStats, fold, wants, wantText, rate, baseFit, fixesFor, weakRolls, deadMods, dpsOf, power, without, compare, judge, check, plan, openOf, askedIn, search, treeTotals, gearTotals, needsOf, modelOf, summaryOf, styleOf, labelOf, STAT_ID, CAP };

@@ -7,6 +7,7 @@
 //   useRead(sheet)         the player says that the refused resistances of the last scan are right: they count as read
 //   cleanSheet(saved)      a saved sheet with the parts that have their shape
 //   nodeChosen(sheet, id, at)  an attribute passive got another attribute or was refunded at this time
+//   refit(sheet, o)        attributes that did not fit the saved gear at the scan, with the gear of now
 //   openPlaces(sheet)      the places that had nothing saved at the scan
 //   splitNow(o)            the split now: a range for each attribute and the numbers that are assumed
 //   rangeOf(o)             attribute totals from the split: { have, low, high, known }
@@ -28,6 +29,7 @@ const NODE = 5;
 const LETTER = { s: 'str', d: 'dex', i: 'int' };
 const RES = ['fire', 'cold', 'lightning', 'chaos'];
 const RES_LEAST = -60, RES_MOST = 90; // the campaign penalty with no resistance, the highest maximum
+const LIST_MOST = 250;     // attribute points a set of gear can give
 const RES_OFF = 25;        // points a read resistance can be away from the estimate: jewels, charms and rewards that are not known
 const SPIRIT_OFF = 45;     // the same for Spirit: one quest reward
 const DONE = 70;           // from this level on the campaign penalty stays (ledger.CAMPAIGN_LEVEL)
@@ -184,6 +186,7 @@ function readScan(o) {
   // at and level: the last scan of the panel. globesAt: the last scan with Life or Mana over the globes.
   const head = () => { if (o.sheet) { sheet.at = o.at; sheet.level = o.level; } else sheet.globesAt = o.at; };
   // Resistances
+  let every = null; // all resistances of this scan with the parts they belong to
   if (S.res) {
     // With no passive known the estimate is too low by all of them: no figure is measured against it.
     const est = o.estimate && o.estimate.res && !noGear && tree ? o.estimate.res : null, res = {}, all = {}, off = [];
@@ -198,6 +201,7 @@ function readScan(o) {
       else res[e] = all[e] = v;
     }
     const part = { gearRes: Object.fromEntries(RES.map((e) => [e, g['res_' + e] || 0])), treeRes: tree ? Object.assign({}, tree.res) : null, resLevel: o.level, resMissing: missing };
+    every = { all, part };
     if (off.length || sheet.resOff) sheet.resOff = off.length ? Object.assign({ off, at: o.at, res: all }, part) : null;
     if (Object.keys(res).length >= 2) {
       Object.assign(sheet, { res }, part);
@@ -206,11 +210,14 @@ function readScan(o) {
   }
   // Figures in their range. With a piece not saved the range is not known.
   const low = figuresAt(b, { str: 0, dex: 0, int: 0 }), high = figuresAt(b, { str: b.count, dex: b.count, int: b.count }), read = {}, wide = noGear || !tree || bare.length > 0;
+  // The list of the panel (screenRead.readAttrRows) gives the totals themselves. They count too when the saved gear or passives give other ones:
+  // no lower than the class and the passives, and no more than these with a full set of gear.
+  const listed = !!S.listed && !!S.attrs && ATTR.every((k) => S.attrs[k] != null && (!tree || (S.attrs[k] >= b.fixed[k] * 0.7 && S.attrs[k] <= b.fixed[k] + NODE * b.count + LIST_MOST)));
   for (const k of ATTR) {
     const v = (S.attrs || {})[k];
     if (v == null) continue;
     if (wide ? v > 0 && v < 1000 : v >= low[k] && v <= high[k]) read[k] = v;
-    else no(NAME[k] + ' ' + v + ' is out of the range' + (wide ? '' : ' of the gear and the passives, ' + low[k] + ' to ' + high[k]));
+    else if (!listed) no(NAME[k] + ' ' + v + ' is out of the range' + (wide ? '' : ' of the gear and the passives, ' + low[k] + ' to ' + high[k]));
   }
   for (const k of ['life', 'mana']) {
     const list = [S[k], H[k] && H[k].max].filter((v) => v != null), ok = (v) => (wide ? v > low[k] * 0.6 && v < Math.max(high[k], low[k]) * 1.8 : v >= low[k] * 0.9 && v <= high[k] * 1.15);
@@ -220,14 +227,23 @@ function readScan(o) {
   // The split. Without the panel every piece has to be saved: the figures over the globes hold no attribute itself.
   const before = tree ? splitNow({ tree, sheet: o.prev, marks: o.marks }) : null, attrs = ATTR.filter((k) => read[k] != null);
   const ready = tree && !noGear && (attrs.length || !bare.length), pair = read.life != null && read.mana != null;
-  let r = ready ? solve(b, read, before.from === 'panel' || before.from === 'globes' ? before.pts : null, !missing.length) : null;
+  let r = ready && !(listed && attrs.length < 3) ? solve(b, read, before.from === 'panel' || before.from === 'globes' ? before.pts : null, !missing.length) : null;
   if (r && !attrs.length && missing.length && !(pair && !r.misfit.length)) r = null;
   // Life and Mana over the globes can hold an effect that ends, and one figure alone can be misread. They do not replace a split that is
   // known: they end what a passive left open that changed since the scan. With an item that is not sure they change nothing.
   const likely = !attrs.length && (o.unsure || []).some(counts), keys = Object.keys(read), firm = !!before && (before.from === 'panel' || before.from === 'globes');
   const weak = firm && (keys.length === 1 || (!attrs.length && (likely || before.from === 'panel')));
   const cut = r && weak ? cross(r.pts, before.pts, tree.count) : null, other = !!r && weak && !cut, figures = keys.map((k) => NAME[k] + ' ' + read[k]).join(', ');
-  if (other) { r = null; no(figures + ': another split than the last ' + (before.from === 'panel' ? 'panel ' : '') + 'scan, not used'); }
+  // The three attributes of the list are right. A split that leaves one of them out comes from an old copy of a worn item.
+  const loose = listed && !noGear && !!tree && (attrs.length < 3 || !r || other || r.misfit.some((k) => ATTR.includes(k)));
+  if (loose) r = null;
+  // The saved items are behind, so the panel counts for the resistances too.
+  if (loose && every && Object.keys(every.all).length >= 2) {
+    Object.assign(sheet, { res: every.all, resOff: null }, every.part);
+    for (let i = refused.length - 1; i >= 0; i--) if (/ is too far from /.test(refused[i])) refused.splice(i, 1);
+    if (!took.includes('resistances')) took.push('resistances');
+  }
+  if (other && !loose) { r = null; no(figures + ': another split than the last ' + (before.from === 'panel' ? 'panel ' : '') + 'scan, not used'); }
   if (tree && !noGear && !weak && keys.length && (r || attrs.length || !firm)) sheet.solve = { read, base: b, ids: tree.attrIds.slice(), missing, at: o.at, likely };
   if (cut && !likely && ATTR.some((k) => cut[k][0] !== before.pts[k][0] || cut[k][1] !== before.pts[k][1])) {
     sheet.split = Object.assign(splitFrom({ pts: cut, used: [...new Set(((o.prev.split || {}).by || ATTR).concat(r.used))] }, tree, o.at, false));
@@ -235,18 +251,26 @@ function readScan(o) {
     took.push('attribute passives'); head();
   }
   if (r && !weak) {
+    sheet.loose = false;
     sheet.split = splitFrom(r, tree, o.at, likely);
     sheet.nodes = exactOf(r.pts);
     took.push('attribute passives'); head();
     for (const k of r.misfit.filter((x) => ATTR.includes(x))) no(NAME[k] + ' ' + read[k] + ' does not fit the passives and the saved gear');
     const n = exactOf(r.pts), f = n && !missing.length ? figuresAt(b, n) : null;
     if (f) for (const k of r.misfit.filter((x) => !ATTR.includes(x))) notes.push(NAME[k] + ' ' + read[k] + ' was read. The saved items and the passives give ' + f[k] + '. A worn item can have changed since its copy');
+  } else if (loose) {
+    delete sheet.split;
+    const at = Object.fromEntries(ATTR.map((k) => [k, S.attrs[k]]));
+    Object.assign(sheet, { nodes: null, loose: true, solve: { read: Object.assign({}, read, at), base: b, ids: tree.attrIds.slice(), missing, at: o.at, likely }, attrs: at, gearAttr: Object.fromEntries(ATTR.map((k) => [k, g[k] || 0])), attrPct: Object.fromEntries(ATTR.map((k) => [k, L.attrPct(tree, g, k)])), attrsMissing: missing });
+    took.push('attributes'); head();
+    notes.push('The saved worn items do not give these attributes. The panel counts. Copy the worn items again');
   } else if (ready && !r && !other && keys.length && (attrs.length > 1 || !missing.length)) no((attrs.length > 1 ? attrs.map((k) => NAME[k] + ' ' + read[k]).join(', ') : figures) + ': no split of the attribute passives gives ' + (attrs.length > 1 || keys.length > 1 ? 'these' : 'it') + '. A worn item can be missing or changed since its copy');
   // Panel attributes with no tree to check them, or the ones that fit.
-  const good = !tree || noGear ? attrs : r ? attrs.filter((k) => !r.misfit.includes(k)) : [];
+  const good = loose ? [] : !tree || noGear ? attrs : r ? attrs.filter((k) => !r.misfit.includes(k)) : [];
   if (!weak && (good.length >= 2 || (r && good.length))) {
     Object.assign(sheet, { attrs: Object.fromEntries(good.map((k) => [k, read[k]])), gearAttr: Object.fromEntries(ATTR.map((k) => [k, g[k] || 0])), attrPct: Object.fromEntries(ATTR.map((k) => [k, L.attrPct(tree, g, k)])), attrsMissing: missing });
     if (!r) sheet.nodes = null;
+    sheet.loose = false;
     took.push('attributes'); head();
   }
   // Where a figure comes from. One that nothing confirms leaves the confirmed one of before in its place, unless that is of a lower level.
@@ -261,7 +285,7 @@ function readScan(o) {
   if (S.spirit != null) {
     // Lines can cut the Spirit of the gear or raise the total: the figure of the ledger counts.
     const X = L.poolsOf({ tree, quest: o.quest || null }, gear), want = o.quest ? L.figures({ level: o.level, tree, quest: o.quest, charms: o.charms || 0 }, L.inSockets(o.equipped, o.tree)).spirit : null;
-    if (S.spirit < (X.gearSpirit && X.spirit.k >= 1 ? g.spirit || 0 : 0) || S.spirit > 400 || (want != null && !bare.length && Math.abs(S.spirit - want) > SPIRIT_OFF)) no('Spirit ' + S.spirit + ' does not fit the gear and the rewards');
+    if (!loose && S.spirit < (X.gearSpirit && X.spirit.k >= 1 ? g.spirit || 0 : 0) || S.spirit > 400 || (!loose && want != null && !bare.length && Math.abs(S.spirit - want) > SPIRIT_OFF)) no('Spirit ' + S.spirit + ' does not fit the gear and the rewards');
     else { Object.assign(sheet, { spirit: S.spirit, gearSpirit: g.spirit || 0, spiritMissing: missing }); took.push('Spirit'); head(); }
   }
   if (S.es != null && S.es >= 0 && S.es < 30000) { sheet.es = S.es; }
@@ -311,9 +335,10 @@ function fillScan(sheet, filled, tree) {
     const r = solve(v.base, v.read, null, !v.missing.length), was = sheet.solve && solve(sheet.solve.base, sheet.solve.read, null, false);
     // A later scan can have made the split narrower. It stays while the piece changes nothing.
     if (r && was && out.split && out.split.at > v.at && JSON.stringify(r.pts) === JSON.stringify(was.pts)) return out;
-    if (r && (attrs || !v.missing.length || (v.read.life != null && v.read.mana != null && !r.misfit.length))) {
+    if (r && !(out.loose && r.misfit.some((k) => ATTR.includes(k))) && (attrs || !v.missing.length || (v.read.life != null && v.read.mana != null && !r.misfit.length))) {
       out.split = Object.assign(splitFrom(r, { attrIds: v.ids, guideOf: (tree && tree.guideOf) || {} }, v.at, v.likely), { changed: v.changed || [] });
       out.nodes = exactOf(r.pts);
+      if (out.loose) out.loose = false;
       if (out.nodes && out.lifeStr == null && out.life === v.read.life) out.lifeStr = attrAt(v.base, 'str', out.nodes.str);
     } else if (out.split && out.split.at === v.at) { delete out.split; out.nodes = null; } // the piece shows that the split was wrong
   }
@@ -331,6 +356,14 @@ function fillNow(sheet, itemAt, tree) {
   if (list.length === was.length && list.every((f, i) => f === was[i])) return sheet;
   if (!list.length) return bare;
   return Object.assign({}, fillScan(bare, list.map((f) => ({ place: f.place, slot: kindOf(f.place), item: itemOf(f) || itemAt(f.place) })), tree), { open: bare, fills: list });
+}
+// The scan with attributes that did not fit the saved gear (loose). With the gear of now they can fit: then the split is known. o: { tree, gear: gearSums() }.
+function refit(sheet, o) {
+  const v = sheet && sheet.loose && sheet.solve, ids = (o.tree && o.tree.attrIds) || [];
+  if (!v || !o.gear.pieces.length || ids.length !== v.ids.length || !ids.every((id) => v.ids.includes(id)) || (v.changed || []).length) return sheet;
+  const b = Object.assign({}, baseOf({ tree: o.tree, gear: o.gear, level: v.base.level }), { quest: v.base.quest }), r = solve(b, Object.fromEntries(ATTR.map((k) => [k, v.read[k]])), null, false);
+  if (!r || r.misfit.length || !exactOf(r.pts)) return sheet;
+  return Object.assign({}, sheet, { loose: false, split: splitFrom(r, o.tree, v.at, false), nodes: exactOf(r.pts), gearAttr: Object.fromEntries(ATTR.map((k) => [k, o.gear.stats[k] || 0])) });
 }
 // The game writes a line when a taken attribute passive gets another attribute. The line does not name the attribute. at: its
 // time. A line from before the scan is in the scan.
@@ -362,6 +395,7 @@ function cleanSheet(saved) {
   if (!isObj(b) || !some(v.read) || !ints(v.ids) || !Array.isArray(v.missing) || !nums(b, ['level', 'count', 'per']) || !nums(b.fixed, ATTR) || !nums(b.gear, KEYS) || !nums(b.tree, KEYS) || !nums(b.quest, ['life', 'life_pct'])) drop('solve');
   else s.solve = Object.assign({}, v, { missing: texts(v.missing), at: Number.isFinite(v.at) ? v.at : s.at || 0 }, v.changed && !ints(v.changed) ? { changed: [] } : null);
   if (!nums(s.nodes, ATTR)) s.nodes = null;
+  if (s.loose && !(s.attrs && s.solve)) delete s.loose;
   if (s.open || s.fills) {
     const open = cleanSheet(s.open), fills = (Array.isArray(s.fills) ? s.fills : []).filter((f) => isObj(f) && typeof f.place === 'string' && typeof f.raw === 'string');
     if (open && fills.length) Object.assign(s, { open, fills }); else drop('open', 'fills');
@@ -375,10 +409,10 @@ function sheetNow(sheet, level) {
   if (old(sheet.resLevel == null ? sheet.level : sheet.resLevel)) delete out.res;
   if (sheet.resOff && old(sheet.resOff.resLevel)) delete out.resOff;
   if (old(sheet.lifeLevel || sheet.level)) delete out.life;
-  if (old(sheet.level)) for (const k of ['spirit'].concat(sheet.split || sheet.nodes ? [] : ['attrs'])) delete out[k];
+  if (old(sheet.level)) for (const k of ['spirit'].concat(sheet.split || sheet.nodes || sheet.loose ? [] : ['attrs'])) delete out[k];
   return out;
 }
 
 const openPlaces = (sheet) => [...new Set(['resMissing', 'attrsMissing', 'lifeMissing', 'spiritMissing'].flatMap((k) => (sheet && sheet[k]) || []).concat((sheet && sheet.solve && sheet.solve.missing) || []))];
 
-module.exports = { readScan, fillScan, fillNow, useRead, cleanSheet, nodeChosen, openPlaces, splitNow, rangeOf, sheetNow, baseOf, figuresAt, solve, tighten };
+module.exports = { readScan, refit, fillScan, fillNow, useRead, cleanSheet, nodeChosen, openPlaces, splitNow, rangeOf, sheetNow, baseOf, figuresAt, solve, tighten };

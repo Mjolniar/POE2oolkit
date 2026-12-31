@@ -38,6 +38,63 @@ function readResistWords(words) {
   return res;
 }
 
+// ---------- the panel with the attributes as a list ----------
+// Level and class stand at the top left, Strength, Dexterity and Intelligence at the top right, the resistances in two rows and two columns. All
+// places are measured from the upper left corner of the word RESISTANCES or STRENGTH, in widths of that word.
+const SPOTS = {
+  resistances: { attrs: [1.318, -3.71, 3.354, -2.757], left: [-0.841, 0.358, 0.327, 1.527], right: [1.212, 0.358, 3.69, 1.527] },
+  strength: { attrs: [-0.155, -0.123, 2.305, 1.032] }
+};
+// The corners of a part of the panel in the picture: [left, top, right, bottom]. label: a word of parseBoxes. null: the word is no label.
+function partOf(label, part) {
+  const s = (SPOTS[String(label.text).toLowerCase()] || {})[part];
+  return s ? [label.x + s[0] * label.w, label.y + s[1] * label.w, label.x + s[2] * label.w, label.y + s[3] * label.w] : null;
+}
+const digits = (t) => t.replace(/[oO]/g, '0').replace(/[lI|]/g, '1');
+// The three attributes from the words of the enlarged list. height: the height of that picture. null when one of them is missing.
+function readAttrRows(words, height) {
+  const out = {};
+  for (const w of words) {
+    const t = digits(w.text.replace(/[,.\s]/g, '')), k = ['str', 'dex', 'int'][Math.floor((w.y + w.h / 2) / height * 3)];
+    if (!/^\d{1,3}$/.test(t) || !k) continue;
+    if (k in out) return null; // two numbers in one row: which one is right is not known
+    out[k] = Number(t);
+  }
+  return Object.keys(out).length === 3 ? out : null;
+}
+// One resistance: "53% (53%)", the figure that counts and the total with the part over the maximum. The sign can read as "/0", "0/0" or "0/6".
+// "60/0" can be 6% or 60%: null then.
+function resFigure(text) {
+  const t = digits(text).replace(/\s/g, ''), num = (s) => {
+    const m = /^(-?)(\d{1,3})(%|,?\/[06])/.exec(s);
+    if (!m) return null;
+    let d = m[2];
+    if (m[3] !== '%') { if (d.length === 3 || d === '00') d = d.slice(0, -1); else if (/^[1-9]0$/.test(d)) return null; }
+    return +d > 100 ? null : Number(m[1] + d);
+  };
+  const first = num(t), at = t.indexOf('('), total = at < 0 ? null : num(t.slice(at + 1));
+  return first != null ? first : total == null ? null : Math.min(75, total);
+}
+// The resistances of one column from the words of its enlarged picture: { fire, lightning } or { cold, chaos }, what was read.
+function readResColumn(words, height, side) {
+  const out = {}, rows = [[], []];
+  for (const w of words.slice().sort((a, b) => a.x - b.x)) if (/[\d(]/.test(w.text)) rows[(w.y + w.h / 2) / height < 0.5 ? 0 : 1].push(w.text);
+  (side === 'left' ? ['fire', 'lightning'] : ['cold', 'chaos']).forEach((k, i) => { const v = resFigure(rows[i].join('')); if (v != null) out[k] = v; });
+  return out;
+}
+// "SUPPORT GEM CAPACITY: STR (1/2), DEX (0/5), INT (3/12)" of the skills panel: { str: [used, most], ... }, what was read. null without the line.
+function readCapacity(text) {
+  const m = /SUPPORT GEM CAPACITY\s*:?([\s\S]{0,90})/i.exec(String(text || '')), out = {};
+  if (!m) return null;
+  for (const [, k, used, most] of m[1].matchAll(/\b(STR|DEX|INT)\s*\(\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*\)/gi)) if (+used <= +most || +used < 30) out[k.toLowerCase()] = [+used, +most];
+  return Object.keys(out).length ? out : null;
+}
+// Free and total Spirit in the text of the corner over the Mana globe. total: the Spirit of the panel.
+function spiritOver(text, total) {
+  for (const [, a, b] of String(text || '').matchAll(/(?<![\d,])(\d{1,3})\s*\/\s*(\d{1,3})(?![\d,])/g)) if (+b === total && +a <= +b) return { free: +a, total, reserved: total - +a };
+  return null;
+}
+
 // ---------- character panel (C) ----------
 // "Fire Resistance 30%" style lines. Item tooltips put the number first ("+12% to Fire Resistance"), so a label counts
 // with no digit and no plus sign before it, and its number stands after it on the same line. The label is near the start of its line.
@@ -56,13 +113,14 @@ const POOLS = [['life', 'Life'], ['spirit', 'Spirit'], ['es', 'Energy Shield'], 
 // res: the figures of the zoomed strip (readResistWords). They count before those of the text.
 // Result: { res, attrs, life, spirit, es, mana } with what was read, or null when the text shows no panel: fewer than two
 // resistances, fewer than two attributes and no Life in the controller layout.
-function readCharSheet(text, res) {
+// seen: the attributes of the enlarged list (readAttrRows). They take the place of those of the text.
+function readCharSheet(text, res, seen) {
   const all = String(text || ''), rows = linesOf(all).map((l) => l.trim());
   const pick = (list, of) => { const o = {}; for (const [k, re] of list) { const m = re.exec(all); if (m) o[k] = of(m[1]); } return o; };
   // With a controller the panel has large labels. The figure is then on the line after its label.
   const big = (label) => { const at = rows.findIndex((l) => l.toLowerCase() === label); return at < 0 ? null : figureIn(rows[at + 1]); };
 
-  const resists = Object.assign(pick(RES_RE, Number), res), attrs = pick(ATTR_RE, figureOf), out = {};
+  const resists = Object.assign(pick(RES_RE, Number), res), attrs = seen ? Object.assign({}, seen) : pick(ATTR_RE, figureOf), out = {};
   // Attribute circles of that layout: the number, then Str, Dex or Int on the same line or the next one.
   rows.forEach((l, i) => {
     const m = CIRCLE.exec(l), n = m && (m[1] || figureIn(rows[i - 1]));
@@ -70,6 +128,7 @@ function readCharSheet(text, res) {
   });
   if (Object.keys(resists).length >= 2) out.res = resists;
   if (Object.keys(attrs).length >= 2) out.attrs = attrs;
+  if (seen) out.listed = true; // read from the list itself: the figures are the totals of the character
   if (!out.res && !out.attrs && !big('life')) return null;
   for (const [k, label, re] of POOLS) {
     const large = big(label), m = re.exec(all), small = m ? figureOf(m[1]) : null;
@@ -138,4 +197,4 @@ function readQuests(text, quests) {
   return (quests || []).filter(named).map((q) => q.key);
 }
 
-module.exports = { parseBoxes, readResistWords, readCharSheet, readHud, readPassivePoints, readQuests };
+module.exports = { parseBoxes, partOf, readAttrRows, readResColumn, resFigure, readCapacity, spiritOver, readResistWords, readCharSheet, readHud, readPassivePoints, readQuests };
