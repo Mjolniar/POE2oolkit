@@ -33,7 +33,7 @@ const MAX = 12;           // readings kept for each group
 const WINDOW = 7;         // days: older readings are kept and do not count
 const APART = 6;          // hours between two readings that count as two days
 const SAME = 10 * 60e3;   // searches are stored this long: an equal reading inside it is the same search
-const GROUPS = 600;       // price groups of targets in the file, the last read ones
+const GROUPS = 1500;      // price groups of targets in the file, the last read ones
 const ITEMS = 200;        // single items ('item:' keys) in the file, the last read ones
 const FRESH = 48;         // hours: a price whose last reading is older is not firm
 const SALE_DAYS = 14;     // days: older sales are kept in the ledger and do not count
@@ -136,7 +136,7 @@ function putResult(table, id, res, o) {
   if (!res || !res.states) return out;
   for (const k of Object.keys(res.states)) {
     const s = res.states[k];
-    if (s && !s.error) out = put(out, keyOf(id, k), Object.assign({}, s, { at: res.at, league: res.league, divine: res.divine, src: (o && o.src) || (res.auto ? 'auto' : 'trade'), q: o && o.q ? o.q(k) : '' }));
+    if (s && !s.error) out = put(out, keyOf(id, k), Object.assign({}, s, { at: s.readAt > 0 ? s.readAt : res.at, league: res.league, divine: res.divine, src: (o && o.src) || (res.auto ? 'auto' : 'trade'), q: o && o.q ? o.q(k) : '' }));
   }
   return out;
 }

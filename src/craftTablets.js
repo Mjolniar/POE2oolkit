@@ -4,9 +4,8 @@
 // Which tablet type holds which suffix: sorted here by the mechanic the line names. The counts match the 0.5.5
 // tablet guide of exiledbench.com: 13 prefixes and 11 suffixes on every type, 7 own suffixes on Breach and Temple,
 // 8 on Overseer, 9 on Abyss, Delirium and Ritual, 13 on Expedition, none on Irradiated.
-// Roll weights: none are published (poe2db: the game files hold no weights for tablets). Every modifier counts the
-// same here. This is an assumption, and counts refute it for four lines: data/craft-weights.json (tablets) holds their weight, and
-// src/craftRules.js puts it on the line.
+// Roll weights: none are published (poe2db: the game files hold no weights for tablets). data/craft-weights.json (tablets) holds
+// weights from counts, and src/craftRules.js puts them on the lines. Without that file every modifier counts the same.
 // A row: [side, text, value ranges, tablet types ('*' is every type), group, trade stat number].
 // Two modifiers of one group do not roll on the same tablet (the additional and the chance line of one content).
 // Stat numbers are from data/trade-stats.json. '' where the trade site files the line under the opposite wording. That filter

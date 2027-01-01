@@ -61,6 +61,11 @@ const CORRUPT_ESSENCE = /^Essence of (Hysteria|Delirium|Horror|Insanity|the Abys
 const BLOOD_ESSENCE = /^(Essence of the Sanguar|Bloodbound Essence)$/;
 const FRACTURED = new Set(['Essence of the Breach', 'Potent Liquid Contempt', 'Ancient Potent Liquid Contempt']); // their modifier arrives fractured (game 1.0.0)
 const ABYSS_MARK = 'EssenceAbyss';              // group of the Mark of the Abyssal Lord
+// The game text gives a modifier "of a higher tier" for the Mark and no number. Counted in game 1.0 by another craft planner: 5 reveals at
+// item level 78 to 80, all 15 choices at modifier level 32 or higher. 40% of the item level fits them. Lower item levels were not counted.
+const MARK_LEVEL = 0.4;
+const markOf = (state) => state.mods.find((m) => { const mod = modOf(state, m); return mod && mod.groups.includes(ABYSS_MARK); });
+const onMark = (state, a) => Object.assign({}, a, { min: Math.max(a.min || 0, Math.ceil(MARK_LEVEL * state.ilvl)) });
 const FRACTURE_MIN = 4;
 const CRAFTED_MAX = 1;      // keyword text: an item can only have one Crafted Modifier. Astrid's Creativity adds one
 const QUALITY_CAP = 50;     // most quality an item can have of its own (game 1.0.0, 40 before)
@@ -389,15 +394,15 @@ function anyDesLevel(state, bone) {
 // boost: { tags, f } weight factor of the lines with one of the tags, more: further lines, bone: item name of a desecration }.
 // Keyword text of the game: added modifiers are at least of the minimum level, except when a modifier type would be left
 // out entirely. Such a modifier keeps its best tier.
-// Precursor Tablets: a counted line takes the weight of its count (data/craft-weights.json, tablets). Every other line of the type
-// has the weight 1.
+// Precursor Tablets: each line takes the weight of its count (data/craft-weights.json, tablets). A line with no row has the weight 1.
+const TABLET_FROM = { rolled: 'count of 19,147 tablet modifiers, game 0.5', listed: 'number of tablets for sale with the line, 2026-12-24', abyss: 'count of 1,788 suffixes on Abyss Tablets, game 0.5' };
 let weighed = false;
 function weighTablets() {
   weighed = true;
   const d = cd.data(), counts = d.tablets || [];
   for (const base of counts.length ? Object.keys(d.bases).filter((b) => / Tablet$/.test(b)) : []) for (const mod of cd.pool(base)) {
-    const c = counts.find((x) => x[0] === mod.side && mod.ids && mod.ids.includes(x[1]));
-    if (c) { mod.src = { code: 'own', from: c[5], lo: c[3], hi: c[4], trust: 'estimate', share: true }; for (const t of mod.tiers) t.w = c[2]; }
+    const of = counts.filter((x) => x[0] === mod.side && x[1] === mod.name), c = of.find((x) => base === x[2] + ' Tablet') || of.find((x) => x[2] === '*');
+    if (c) { mod.src = { code: 'own', from: TABLET_FROM[c[6]] || '', lo: c[4], hi: c[5], trust: 'estimate', share: true }; for (const t of mod.tiers) t.w = c[3]; }
   }
 }
 // A count gives the share of a line among the modifiers of its side. At an end of the range the counted lines follow the weight of
@@ -778,7 +783,7 @@ function apply(state, a, rand) {
       // of that side is removed first (poe2db: a full item loses a random modifier). Fractured modifiers stay.
       if (a.putrefy) { putrefied(s, a, rand); break; }
       // The Mark of the Abyssal Lord is the modifier the desecration removes, and its side is used.
-      const mark = s.mods.find((m) => { const mod = modOf(s, m); return mod && mod.groups.includes(ABYSS_MARK); });
+      const mark = markOf(s), bone = mark ? onMark(s, a) : a;
       if (mark) drop(mark);
       const open = slots(s).open;
       let side = mark ? mark.side : a.side || (open.p > 0 && open.s > 0 ? (rand() < 0.5 ? 'p' : 's') : open.p > 0 ? 'p' : open.s > 0 ? 's' : '');
@@ -791,9 +796,9 @@ function apply(state, a, rand) {
       }
       // The reveal: 3 choices, one is kept. a.pick names the wanted choice, a.rest the next best. With Omen of
       // Abyssal Echoes (a.echo) a reveal with no wanted choice is rolled once more.
-      let ch = boneChoices(s, a, side, rand);
+      let ch = boneChoices(s, bone, side, rand);
       let got = a.pick ? a.pick(ch, s) : null;
-      if (!got && a.echo && a.pick) { ch = boneChoices(s, a, side, rand); got = a.pick(ch, s); }
+      if (!got && a.echo && a.pick) { ch = boneChoices(s, bone, side, rand); got = a.pick(ch, s); }
       if (!got) got = (a.rest && a.rest(ch, s)) || ch[0];
       if (got) s.mods.push(made(got.mod, got.t, { des: true }));
       break;
@@ -971,8 +976,8 @@ function revealExact(s, a, side, test) {
   for (const [n, p] of m.lordAll && a.lord ? [[3, 1]] : m.count) { const k = Math.min(n, des.length); miss += p * missDraw(des, k) * missDraw(ord, 3 - k); }
   return 1 - (a.echo ? miss * miss : miss);
 }
-function boneExact(state, a, test) {
-  const mark = state.mods.find((m) => { const mod = modOf(state, m); return mod && mod.groups.includes(ABYSS_MARK); });
+function boneExact(state, step, test) {
+  const mark = markOf(state), a = mark ? onMark(state, step) : step;
   const s = mark ? without(state, mark) : state;
   const open = slots(s).open;
   const sides = mark ? [mark.side] : a.side ? [a.side] : ['p', 's'].filter((x) => open[x] > 0);
@@ -1093,6 +1098,7 @@ function boneChoices(state, a, side, rand) {
 }
 
 module.exports = {
+  markOf, onMark,
   fromItem, blank, clone, slots, addable, actions, boneActions, gradeActions, can, apply, addTable, odds, boneOdds, lockOdds, removeOdds, sample, unranked, withMod, without, props, rng, pick, made,
   removable, whittled, perfectRemovals, catalystHits, quality, boneChoices, takenGroups, modOf, tierOf, levelOf,
   valuesAt, rollOf, nameLines, hashes, modEffects, lineEffect, actionName, rareCaps, magicCaps, groupOf, classOf, linesFor, tableOf,
