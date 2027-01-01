@@ -7,6 +7,7 @@
 //   spiritCheck(H, skill)   the Spirit of one more skill
 //   itemLimits(needs, slot, worn)   the highest attribute requirement of a new piece for a slot
 //   lackText(lacks)         the missing figures as one line
+//   levelAim(name, at, H)   the gem level of a skill for a character level
 // A state is 'yes', 'maybe' (an attribute total is not known, a scan of the character panel gives it) or 'no'.
 const ledger = require('./ledger');
 
@@ -103,6 +104,15 @@ function itemLimits(needs, slot, worn, weapon) {
   return out;
 }
 
+// The gem level of a skill at a character level, the highest one that level can use: { level, at: the character level, needs: [{ key, need }], fits: the highest level
+// the known attributes allow, null when a total is not known, short: [{ key, need, have }], next: { level, at, needs } or null at level 20 }.
+function levelAim(name, at, H) {
+  const level = ledger.maxGemLevel(at), from = ledger.GEMS.levelReq[level], keys = ATTR.filter((k) => ledger.shareOf(name, k));
+  const needsAt = (n) => keys.map((key) => ({ key, need: ledger.gemNeed(ledger.shareOf(name, key), n) })).filter((x) => x.need), needs = needsAt(level);
+  const known = !!(H && H.attrs) && keys.every((k) => H.attrs[k] && H.attrs[k].known);
+  return { level, at, needs, fits: known ? Math.min(level, ...keys.map((k) => ledger.gemLevelAt(ledger.shareOf(name, k), H.attrs[k].low, level))) : null, short: known ? needs.filter((x) => x.need > H.attrs[x.key].low).map((x) => Object.assign({ have: H.attrs[x.key].low }, x)) : [], next: from ? { level: level + 1, at: from, needs: needsAt(level + 1) } : null };
+}
+
 // How a missing figure can be reached: { key, need, have }.
 function wayText(l) {
   const gap = l.need - (l.have || 0), n = Math.ceil(gap / 5);
@@ -111,4 +121,4 @@ function wayText(l) {
 const lackOne = (l) => NAME[l.key] + ' ' + l.need + ' needed, ' + (l.have == null ? 'the total is not known' : l.have + (l.most ? ' at most' : '') + (l.key === 'spirit' ? ' free' : ' there'));
 const lackText = (lacks) => (lacks || []).map(lackOne).join('. ');
 
-module.exports = { haveOf, skillCheck, supportPlan, spiritCheck, itemLimits, lackText, wayText, worst, ATTR, NAME, PER };
+module.exports = { haveOf, skillCheck, supportPlan, spiritCheck, itemLimits, levelAim, lackText, wayText, worst, ATTR, NAME, PER };

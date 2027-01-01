@@ -320,6 +320,7 @@ const kindOf = (u, as) => (!u ? as : ['special', 'support', 'spirit'].find((k) =
 //   attr    the attribute of a gem, its colour in the game. have: it is in hand, a support: in this socket. cut: the level of the uncut gem, 0 for a gem with none
 //   capacity  { str, dex, int: { need, have } }: the support gems of each colour, and how many the attributes allow (5 points each). have null: not known
 //   into    the skills a gem to cut goes in
+//   aim     the gem level for the level of the character (canUse.levelAim), null for a skill with no gem or from a later level. Another stage: for its first level
 //   own     the gem in hand: { level, quality, from: 'copy' or 'typed', at }, or null. level and quality are null when not known
 //   holds   the skill gems that sit in this one: [{ name, attr, second, have, cut, later, fit }]. ideas: supports for sockets the stage leaves empty (src/supportPick.js)
 // fit, state, lacks: what the character can use now (src/canUse.js), in the current stage. A gem with state 'no' waits for an attribute or for Spirit.
@@ -384,6 +385,7 @@ function gemsOf(o, at) {
     const plan = canUse.supportPlan(H, rows.map((r) => ({ skill: r.skill, have: r.have, main: r.skill === main, gate: r.fit && r.fit.state !== 'yes' ? r.fit : null, supports: r.supports })));
     rows.forEach((r, i) => r.supports.forEach((s, j) => { const x = plan.get(i + '|' + j); if (x) s.fit = x; }));
   }
+  for (const r of rows) r.aim = (info[r.skill] || {}).special || (r.locked && idx === stageOf(o)) ? null : canUse.levelAim(r.skill, idx === stageOf(o) ? lv : Math.max(ph.min || 1, 1), H);
   const placed = (skill, name) => !!(p.gemsIn || {})[skill + '|' + name], ideas = supportPick.ideasOf({ build: b, idx, level: idx === stageOf(o) ? lv : Math.max(ph.min || 1, 1), rows, H, marked: placed });
   // second: the skill has a gem with supports of its own too, so the one in this gem is another gem with a mark of its own.
   const canUseSecond = (x) => (H && !(info[x.skill] || {}).special ? canUse.skillCheck(H, { name: x.skill, level: x.cut || 1 }) : null);
@@ -511,9 +513,9 @@ function attrsOf(o) {
   if (!N.attrs || !N.attrs.have) return null;
   const known = N.attrs.known !== false, flex = known ? (N.attrs.flex || 0) * 5 : 0, out = { from: N.attrFrom || 'estimate', known, use: N.attrs.use || null, open: N.attrs.open || 0 };
   for (const k of ATTR) {
-    const have = Math.round(N.attrs.have[k] || 0), need = Math.round((N.attrs.need || {})[k] || 0);
+    const have = Math.round(N.attrs.have[k] || 0), need = Math.round((N.attrs.all || N.attrs.need || {})[k] || 0);
     const low = known ? have : Math.round(N.attrs.low[k]), high = known ? have + flex : Math.round(N.attrs.high[k]);
-    out[k] = { have, need, short: high < need, why: (N.needWhy || {})[k] || '', low, high };
+    out[k] = { have, need, gems: Math.round((N.attrs.need || {})[k] || 0), short: high < need, why: (N.needWhy || {})[k] || '', low, high };
   }
   return out;
 }
@@ -689,7 +691,10 @@ function stepsOf(o) {
     add(86, 'Attributes', 'Set ' + count(x.n, 'attribute node').replace(/^(\d+) /, '$1 ' + (x.from.length > 1 ? '' : from + ' ')) + ' to ' + NAME[x.to] + (x.from.length > 1 ? ': ' + from : ''), { kind: 'warn', note: line(NAME[x.to] + ' ' + x.have + ' of ' + x.need + (x.check ? '' : ' for ' + String(((gear.needs || {}).needWhy || {})[x.to] || 'the gems').split('. ')[0]), change(x.n), x.check && 'Check first: ' + x.check, x.guess && 'Which nodes these are is not known: read them on the tree. The next free attribute nodes can go to ' + NAME[x.to] + ' too'), sub: 'tree' });
   }
   const A = attrsOf(o), short = A && !gone.length ? ATTR.filter((k) => A[k].short && !(plan.nodes || []).some((x) => x.to === k)) : [];
-  if (short.length) add(75, 'Attributes', short.map((k) => NAME[k] + ' ' + (A.known ? A[k].have : A[k].high + ' at most') + ' of ' + A[k].need).join(', '), { kind: 'warn', note: short.filter((k) => A[k].why).map((k) => NAME[k] + ' for ' + A[k].why).concat(A.from === 'panel' ? 'From the character panel' : 'Estimate, gear included').join('. ') });
+  // The gem level that runs now while the need is the one of a higher level, and the next free attribute node: no other node can change (gearPlan.nodeFix).
+  const runs = (k) => { const m = /^(.+) level (\d+), assumed/.exec(A[k].why), n = m && A.known ? ledger.gemLevelAt(ledger.shareOf(m[1], k), A[k].have, +m[2]) : 0; return n ? m[1] + ' runs at gem level ' + n + ' now' : ''; };
+  const hint = (k) => [runs(k), A.use && A.known ? 'Set the next free attribute node to ' + NAME[k] : ''].filter(Boolean);
+  if (short.length) add(75, 'Attributes', short.map((k) => NAME[k] + ' ' + (A.known ? A[k].have : A[k].high + ' at most') + ' of ' + A[k].need).join(', '), { kind: 'warn', note: short.filter((k) => A[k].why).map((k) => NAME[k] + ' for ' + A[k].why).concat(short.flatMap(hint), A.from === 'panel' ? 'From the character panel' : 'Estimate, gear included').join('. ') });
   // With a check: the refund and what to check. Without one: the effect. The page of the tree has both. A free point costs nothing, so it comes first.
   const G0 = goals.find((g) => g.key === 'passive'), rankOf = (key) => PLAN_RANK - goals.findIndex((g) => g.key === key) / 10, pay = !route ? '' : route.brief ? route.pay.split(/\. /)[0] : route.pay || route.ask;
   // The refunded node: "Refund first: Channelled Heritage." of the route. "Read the attribute of the node" follows it.

@@ -43,7 +43,7 @@ function lookAt(o, row) {
   const build = G.forStage(o.build, o.phase, o.needs), slot = row.slot, worn = row.item || null, cls = (worn && worn.itemClass) || G.PIECE_CLASS[slot] || G.classAt(build, slot, o.phase), cat = G.categoryAt(build, slot, worn, o.phase);
   if (!cls || !cat) return null;
   const kind = G.kindAt(slot, cat), hits = kind === 'weapon' && !build.levelKeys && !build.noAttack, own = G.idsAt(build, slot, o.level), stats = worn ? gearPlan.itemStats(worn, build).stats : {}, attrs = o.needs && o.needs.attrs;
-  const ctx = worn ? gearPlan.without(o.needs, worn, true) : { res: (o.needs || {}).res, attrs: attrs ? { need: attrs.need || {}, have: Object.fromEntries(ATTR.map((k) => [k, G.leastOf(attrs, k)])) } : null };
+  const ctx = worn ? gearPlan.without(o.needs, worn, true) : { res: (o.needs || {}).res, attrs: attrs ? { need: attrs.all || attrs.need || {}, have: Object.fromEntries(ATTR.map((k) => [k, G.leastOf(attrs, k)])) } : null };
   const sides = G.sidesOf(cls), lines = [];
   for (const k of Object.keys(gearPlan.STAT_ID)) {
     if (k === 'res_ele' || k === 'charm_slots' || idle(k, build) || G.LOCAL_DEF.has(k) || (hits && G.WEAPON_LOCAL.has(k))) continue;
@@ -147,7 +147,7 @@ function search(o) {
   const need = (key, min, text) => { const id = G.idOf(key, {})[0]; if (id && min > 0) { must.push({ key, id, value: { min } }); asks.push(text || gearPlan.labelOf(key) + ' ' + min + ' or more'); } };
   // What a gem or a skill of now needs from the worn piece.
   const attrs = (o.needs || {}).attrs, held = worn && attrs ? gearPlan.without(o.needs, worn, true) : null;
-  if (held && held.attrs && attrs.known !== false) for (const k of ATTR) { const min = attrs.need[k] || 0, own = stats[k] || 0; if (own > 0 && (attrs.have[k] || 0) >= min && held.attrs.have[k] < min) need(k, Math.ceil(min - held.attrs.have[k])); }
+  if (held && held.attrs && attrs.known !== false) for (const k of ATTR) { const min = held.attrs.need[k] || 0, own = stats[k] || 0; if (own > 0 && (attrs.have[k] || 0) >= min && held.attrs.have[k] < min) need(k, Math.ceil(min - held.attrs.have[k])); }
   const spirit = C ? ledger.totals(C).spirit : null, base = figure(worn, 'Spirit'), gives = base || stats.spirit || 0;
   if (gives && spirit && spirit.reserved != null) {
     const min = Math.ceil(gives - Math.max(0, spirit.total - spirit.reserved));

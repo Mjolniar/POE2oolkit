@@ -443,7 +443,7 @@ function prepare(o, near) {
     const known = typed.has(k) ? { need: 0 } : attrCheck.gemNeed(Object.assign({ gems: [] }, arg)), all = typed.has(k) ? { need: 0, open: [] } : attrCheck.gemNeed(Object.assign({ gems }, arg));
     const least = typed.has(k) ? own : Math.max(own, model.skill.require[k] || 0);
     firm[k] = Math.max(least, known.need); need[k] = Math.max(least, all.need); open_[k] = all.open;
-    why[k] = typed.has(k) ? 'Typed by you.' : all.need && all.need >= least ? all.why : least > own ? model.skill.require.text : own ? 'The guide states it.' : '';
+    why[k] = typed.has(k) ? 'Typed by you.' : all.need && all.need >= least ? all.why : least > own ? model.skill.require.text : own ? ((A.worn || {})[k] ? A.worn[k] + ' needs it.' : 'The guide states it.') : '';
     const over = (n) => Math.max(0, (have[k] || 0) - n);
     slack[k] = protect.has(k) || from !== 'panel' ? 0 : over(need[k] + W.attributes.spare);
     room[k] = protect.has(k) ? 0 : have ? over(firm[k]) : Infinity;

@@ -191,6 +191,11 @@ function splitNote(A) {
   return parts.join(' ');
 }
 
+// The gem level for each character level, with the highest attribute need of the skill gems of the stage: [{ level, at, needs: { int: 57 }, now }].
+function gemLevels(G, level) {
+  const names = G.rows.filter((r) => !G.special.includes(r.skill)).map((r) => r.skill), top = ledger.maxGemLevel(level);
+  return ledger.GEMS.levelReq.map((at, i) => ({ level: i + 1, at: Math.max(1, at), now: i + 1 === top, needs: Object.fromEntries(ATTR.map(([k]) => [k, Math.max(0, ...names.map((n) => ledger.gemNeed(ledger.shareOf(n, k), i + 1)))]).filter(([, n]) => n)) }));
+}
 // What a swap ends or eases. ch: { res: { fire: [before, after] }, attrs: { str: [before, after, need] } } of src/ledger.js.
 function gainsOf(ch) {
   const out = [], up = (name, x, y, need, unit) => { if (x < need && y > x) out.push(name + (y >= need ? ' reaches ' + need : ' rises to ' + Math.round(y)) + unit); };
@@ -475,9 +480,9 @@ function sections(ctx) {
         capture: p.capture && p.capture.mine ? { saved: p.capture.saved, need: p.capture.need, next: p.capture.next, nextLabel: p.capture.nextLabel, hint: p.capture.hint || '', message: p.capture.message, question: p.capture.question || null, complete: p.capture.complete } : null
       },
       // hint: the need without a typed figure
-      typed: { need: p.attrNeed || {}, hint: Object.fromEntries(['str', 'dex', 'int'].map((k) => [k, attrs ? attrs[k].need : (ph.attrs || {})[k] || 0])), extra: p.resExtra || {}, notes: ((o.gear || {}).summary || {}).typedNotes || [] },
+      typed: { need: p.attrNeed || {}, hint: Object.fromEntries(['str', 'dex', 'int'].map((k) => [k, attrs ? attrs[k].gems : (ph.attrs || {})[k] || 0])), extra: p.resExtra || {}, notes: ((o.gear || {}).summary || {}).typedNotes || [] },
       flaskPlan: o.flaskPlan ? Object.assign({}, o.flaskPlan, { guide: (o.flaskPlan.guide || {})[at] || [], rows: o.flaskPlan.rows.map((r) => Object.assign({}, r, placeInfo(p, r.slot))) }) : null,
-      gems: Object.assign(G, { next: steps.nextStage(o, at), pick: ctx.gemPick(i), scanKey: ctx.key('scan'), main: ledger.mainSkill(b, ph) || '', top: ledger.maxGemLevel(p.level), vendor: (b.vendor || []).map((x) => ({ label: x.label, text: x.text })) }),
+      gems: Object.assign(G, { next: steps.nextStage(o, at), pick: ctx.gemPick(i), scanKey: ctx.key('scan'), main: ledger.mainSkill(b, ph) || '', top: ledger.maxGemLevel(p.level), levels: gemLevels(G, p.level), vendor: (b.vendor || []).map((x) => ({ label: x.label, text: x.text })) }),
       play: skillUse.playOf({ idx: at, rowsAt: (k) => (k === at ? G : steps.gemsOf(o, k)).rows, main: (k) => ledger.mainSkill(b, b.phases[k]) || '', keys: ctx.gameKeys(), saved: p.skillKeys }),
       tree: T ? {
         points: (route && route.points) || null, used: T.used, size: T.size, taken: T.taken, route: route ? { next: route.next, steps: route.steps, refund: route.refund, nodes: route.nodes || [] } : null,

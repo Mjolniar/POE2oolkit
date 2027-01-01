@@ -566,9 +566,10 @@ function can(state, a) {
 }
 
 // The modifiers a Perfect Essence or Alloy can remove. With the receiving side full, the removal is on that side
-// (a ruling of POE2 How To Craft, 2026-12-21). An omen of Crystallisation sets the side.
+// (a ruling of POE2 How To Craft, 2026-12-21). An omen of Crystallisation sets the side. A Liquid Emotion removes on the side of its
+// line with a slot open too (rule of Craft of Exile since 2026-12-31, one report of a refused jewel).
 function perfectRemovals(state, a) {
-  const side = a.side || (slots(state).open[a.ess.mod.side] <= 0 ? a.ess.mod.side : null);
+  const side = a.side || (a.kind === 'emotion' || slots(state).open[a.ess.mod.side] <= 0 ? a.ess.mod.side : null);
   return removable(state, side);
 }
 // A Crafted modifier: from an essence, an alloy or a Liquid Emotion. One on an item, two with Astrid's Creativity.

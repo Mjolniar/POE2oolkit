@@ -755,6 +755,8 @@ function reqsOf(C, G) {
   }
   return out;
 }
+// The same list for a worn set, with the reason as text: [{ item, slot, k, need, why }].
+const wornReqs = (equipped, tree) => reqsOf({ tree: tree || null }, gearSums(equipped)).map((q) => ({ item: q.item, slot: q.slot, k: q.k, need: q.need, why: q.name + timesText(q) }));
 // The attributes the character has at least: it wears its gear and runs the gems with a known level.
 // Result: { str: { need, why }, dex, int }. tree: readTree() result. gemLevels: { name: level }.
 function leastAttrs(equipped, tree, gemLevels) {
@@ -1061,4 +1063,4 @@ function readPanel(sheet, equipped, tree) {
   return out;
 }
 
-module.exports = { model, totals, spiritParts, spiritFor, isGranted, swap, inTreeOf, inSockets, withRadius, leastAttrs, lifePerStr, manaPerInt, poolsOf, gemsFor, figures, gearSums, itemSums, withPiece, readTree, solveAttrNodes, questRows, questTotals, questList, CAMPAIGN_LEVEL, attrNeeds, supportNeeds, mainSkill, hostsOf, shown, gemNeed, gemLevelAt, maxGemLevel, shareOf, andList, waived, uncounted, inUse, openNeed, openText, gemCopy, stageLevels, spiritNeed, spiritCost, spiritOpen, efficiencyOf, spiritPair, readPanel, linesOf, attrPct, reqsOf, sockets, qualityFactor, hasKeystone, stonesOf, isWeapon, listOf, GEMS, TAGS, RES_CAP, APS_MIN, apsDefault, ATTR_NAME, RES_NAME };
+module.exports = { model, totals, spiritParts, spiritFor, isGranted, swap, inTreeOf, inSockets, withRadius, leastAttrs, wornReqs, lifePerStr, manaPerInt, poolsOf, gemsFor, figures, gearSums, itemSums, withPiece, readTree, solveAttrNodes, questRows, questTotals, questList, CAMPAIGN_LEVEL, attrNeeds, supportNeeds, mainSkill, hostsOf, shown, gemNeed, gemLevelAt, maxGemLevel, shareOf, andList, waived, uncounted, inUse, openNeed, openText, gemCopy, stageLevels, spiritNeed, spiritCost, spiritOpen, efficiencyOf, spiritPair, readPanel, linesOf, attrPct, reqsOf, sockets, qualityFactor, hasKeystone, stonesOf, isWeapon, listOf, GEMS, TAGS, RES_CAP, APS_MIN, apsDefault, ATTR_NAME, RES_NAME };

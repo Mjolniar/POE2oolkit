@@ -416,7 +416,7 @@ function rate(item, build, phase, slot, needs, place) {
   }
   const capped = !!(needs && needs.res) && ELE.every((e) => needs.res[e] >= CAP);
   // An attribute the gems need and the character already has counts as met.
-  const attrMet = (k) => ATTR.includes(k) && !!(needs && needs.attrs) && leastOf(needs.attrs, k) >= (needs.attrs.need[k] || 0);
+  const attrMet = (k) => ATTR.includes(k) && !!(needs && needs.attrs) && leastOf(needs.attrs, k) >= needOf(needs, k, item);
   let sum = 0, got = 0;
   for (const [k, want] of Object.entries(w.stats)) {
     const wt = weightOf(build, k) * want;
@@ -570,15 +570,24 @@ function power(item, build, slot, ctx) {
 }
 const { openNeed } = ledger; // the gems with no known level that need more of an attribute than the needs count
 const sureAttrs = (needs) => !!(needs && needs.attrs && ['panel', 'typed'].includes(needs.attrFrom) && needs.attrs.known !== false);
+// An attribute has to reach the need of the gems and what every worn item asks for. off: the piece that comes off, its own need does not count.
+const WORN = new WeakMap();
+function wornNeeds(needs) {
+  const C = needs && needs.ledger;
+  if (!C || !C.equipped) return [];
+  if (!WORN.has(C)) WORN.set(C, ledger.wornReqs(C.equipped, C.tree));
+  return WORN.get(C);
+}
+const needOf = (needs, k, off) => Math.max(((needs.attrs || {}).need || {})[k] || 0, ...wornNeeds(needs).filter((q) => q.k === k && q.item !== off).map((q) => q.need));
 // What a replacement has to keep: the need, and with a known total also what the gems with no known level can need at that total.
-const floorOf = (needs, k) => { const need = (needs.attrs.need || {})[k] || 0, x = sureAttrs(needs) ? openNeed(needs.ledger, k, needs.attrs.have[k]) : null; return x ? Math.max(need, x.need) : need; };
+const floorOf = (needs, k, off) => { const need = needOf(needs, k, off), x = sureAttrs(needs) ? openNeed(needs.ledger, k, needs.attrs.have[k]) : null; return x ? Math.max(need, x.need) : need; };
 // The character with one worn piece taken off. low: with the lowest attribute totals it can have.
 function without(needs, worn, low) {
   if (!needs) return {};
   const { stats } = itemStats(worn);
   const ctx = {};
   if (needs.res) { const r = resOf(stats); ctx.res = {}; for (const e of ELE.concat('chaos')) ctx.res[e] = (needs.res[e] || 0) - r[e]; }
-  if (needs.attrs) { const a = attrOf(stats); ctx.attrs = { need: needs.attrs.need || {}, have: {}, guide: needs.needFrom !== 'set' }; for (const k of ATTR) ctx.attrs.have[k] = (low ? leastOf : mostOf)(needs.attrs, k) - a[k]; }
+  if (needs.attrs) { const a = attrOf(stats); ctx.attrs = { need: Object.fromEntries(ATTR.map((k) => [k, needOf(needs, k, worn)])), gems: needs.attrs.need || {}, have: {}, guide: needs.needFrom !== 'set' }; for (const k of ATTR) ctx.attrs.have[k] = (low ? leastOf : mostOf)(needs.attrs, k) - a[k]; }
   return ctx;
 }
 
@@ -610,7 +619,7 @@ function compare(item, worn, build, slot, needs, total) {
   if (ctx.attrs) {
     const an = attrOf(a);
     for (const k of ATTR) {
-      const need = ctx.attrs.need[k] || 0, before = ctx.attrs.have[k] + attrOf(b)[k], after = ctx.attrs.have[k] + an[k];
+      const need = ctx.attrs.gems[k] || 0, before = ctx.attrs.have[k] + attrOf(b)[k], after = ctx.attrs.have[k] + an[k];
       if (need && before >= need && after < need) breaks.push(labelOf(k) + ' falls ' + round(need - after) + (ctx.attrs.guide ? ' under the guide figure' : ' under what the gems need'));
     }
   }
@@ -1529,6 +1538,8 @@ function placeRows(slot, list, worn, o) {
 // nodes: attributes that attribute nodes of the tree can give, see nodeFix. They are no reason to change a piece, and neither is a resistance that a rune of the goals gives.
 // A need the user typed, a need of a gem (Charged Slash level 20), or the figure of the guide.
 const underText = (needs, k) => {
+  const w = wornNeeds(needs).filter((q) => q.k === k && q.need > ((needs.attrs || {}).need || {})[k]).sort((a, b) => b.need - a.need)[0];
+  if (w) return ' under the need of ' + w.why;
   const n = needs.ledger && needs.ledger.need[k];
   return needs.needFrom === 'set' && !(n && n.from !== 'set') ? ' under what the gems need' : n && n.from === 'gem' ? ' under the need of ' + n.why : ' under the guide figure';
 };
@@ -1538,25 +1549,26 @@ const SETTLED = 75;
 const FULL = 90;
 const SPIRIT_SLOTS = new Set(['body', 'amulet']);
 // Missing attributes that nodes of the other attributes cover: [{ to, have, need, n, from: [{ key, n }], check }]. A node gives 5. Only with a known split of
-// the nodes. The other attributes stay at their need. check: a gem with no known level needs more than the rest leaves from this level on, or ''.
+// the nodes. The other attributes stay at their need, the need of the worn items included. check: a gem with no known level needs more than the rest leaves from this level on, or ''.
 function nodeFix(needs) {
   const A = needs && needs.attrs, out = [];
   if (!A || A.known === false || (!A.use && !needs.loose) || !A.have) return out;
+  const want = Object.fromEntries(ATTR.map((k) => [k, needOf(needs, k)]));
   // A scan with no split (scanFit): each attribute can have all of the passives, together not more than were taken.
   let room = A.use ? Infinity : A.count || 0;
   const nodes = A.use ? Object.assign({}, A.use) : Object.fromEntries(ATTR.map((k) => [k, room])), have = Object.assign({}, A.have);
   for (const k of ATTR) {
-    const n = Math.ceil(((A.need[k] || 0) - mostOf(A, k)) / 5), from = {}, open = [];
+    const n = Math.ceil((want[k] - mostOf(A, k)) / 5), from = {}, open = [];
     if (!(n > 0) || n > room) continue;
     let left = n;
     const take = (floor, j, x) => { const c = Math.max(0, Math.min(left, nodes[j] - (from[j] || 0), Math.floor((have[j] - 5 * (from[j] || 0) - floor) / 5))); if (c) { from[j] = (from[j] || 0) + c; left -= c; if (x) open.push(x); } };
-    const others = ATTR.filter((j) => j !== k).map((j) => ({ j, x: needs.ledger ? openNeed(needs.ledger, j, have[j]) : null })).sort((p, q) => have[q.j] - (A.need[q.j] || 0) - have[p.j] + (A.need[p.j] || 0));
-    for (const { j, x } of others) take(Math.max(A.need[j] || 0, x ? x.need : 0), j, null);
-    for (const { j, x } of others) take(A.need[j] || 0, j, x);
+    const others = ATTR.filter((j) => j !== k).map((j) => ({ j, x: needs.ledger ? openNeed(needs.ledger, j, have[j]) : null })).sort((p, q) => have[q.j] - want[q.j] - have[p.j] + want[p.j]);
+    for (const { j, x } of others) take(Math.max(want[j], x ? x.need : 0), j, null);
+    for (const { j, x } of others) take(want[j], j, x);
     if (left > 0) continue;
     for (const j of Object.keys(from)) { nodes[j] -= from[j]; have[j] -= 5 * from[j]; }
     room -= n;
-    out.push({ to: k, have: round(A.have[k]), need: A.need[k], n, ...(A.use ? null : { guess: true }), from: Object.entries(from).map(([key, c]) => ({ key, n: c })), check: open.map((x) => ledger.shown(x.gems[0]) + (x.gems.length > 1 ? ' and ' + (x.gems.length - 1) + ' more' : '') + ' under gem level ' + x.level).join(', ') });
+    out.push({ to: k, have: round(A.have[k]), need: want[k], n, ...(A.use ? null : { guess: true }), from: Object.entries(from).map(([key, c]) => ({ key, n: c })), check: open.map((x) => ledger.shown(x.gems[0]) + (x.gems.length > 1 ? ' and ' + (x.gems.length - 1) + ' more' : '') + ' under gem level ' + x.level).join(', ') });
   }
   return out;
 }
@@ -1592,9 +1604,9 @@ function plan(rows, needs, open) {
   if (needs && needs.attrs) {
     const soft = needs.attrFrom !== 'panel' ? 0.5 : 1, est = !!open && needs.resFrom !== 'panel' && !sureAttrs(needs);
     for (const k of ATTR) {
-      const gap = (needs.attrs.need[k] || 0) - mostOf(needs.attrs, k), known = needs.attrs.known !== false;
+      const need = needOf(needs, k), gap = need - mostOf(needs.attrs, k), known = needs.attrs.known !== false;
       if (!(gap > 0) || nodes.some((x) => x.to === k)) continue;
-      (est ? guess : short).push(labelOf(k) + ' ' + (known ? round(needs.attrs.have[k] || 0) : round(needs.attrs.high[k]) + ' at most') + ' of ' + needs.attrs.need[k]);
+      (est ? guess : short).push(labelOf(k) + ' ' + (known ? round(needs.attrs.have[k] || 0) : round(needs.attrs.high[k]) + ' at most') + ' of ' + need);
       worn.filter((r) => !OTHER_ROWS.has(r.slot) && !WEAPON_SLOTS.has(r.slot) && !r.noRes && r.slot !== 'jewel' && free(r)).sort((x, y) => x.attrs[k] - y.attrs[k] || (x.grade == null ? 100 : x.grade) - (y.grade == null ? 100 : y.grade)).slice(0, 2)
         .forEach((r, i) => bump(r, Math.min(20, gap) * soft * (i ? 0.5 : 1), labelOf(k) + ' is ' + gap + (known ? '' : ' or more') + underText(needs, k), labelOf(k) + ' +' + gap + ' or more', est));
     }
@@ -1825,7 +1837,7 @@ function search(o) {
     // Attributes the worn weapon gives and the gems need.
     const held = worn ? without(needs, worn, true) : {}, wa = attrOf(st), filters = keyFilters.slice(), used = new Set(ATTR);
     if (held.attrs) for (const k of ATTR) {
-      const gap = Math.ceil(floorOf(needs, k) - (held.attrs.have[k] || 0)), ask = Math.max(sureAttrs(needs) ? gap : Math.min(gap, wa[k]), nameAsk(k));
+      const gap = Math.ceil(floorOf(needs, k, worn) - (held.attrs.have[k] || 0)), ask = Math.max(sureAttrs(needs) ? gap : Math.min(gap, wa[k]), nameAsk(k));
       less(k, wa[k], ask);
       if (!(ask > 0) || !(wa[k] > 0 || nameAsk(k))) continue;
       filters.push({ id: STAT_ID[k], value: { min: Math.min(ATTR_ASK, ask) } });
@@ -1863,7 +1875,7 @@ function search(o) {
   const ws = worn ? itemStats(worn, build).stats : {};
   const wf = fold(ws, asSlot(slot, worn), build), wb = worn ? bareStats(worn, build) : {}, bf = fold(wb, asSlot(slot, worn), build); // wb and bf: without the catalyst
   const sure = sureAttrs(needs);
-  const ctx = worn ? without(needs, worn, true) : (needs ? { res: needs.res || undefined, attrs: needs.attrs ? { need: needs.attrs.need, have: Object.fromEntries(ATTR.map((k) => [k, mostOf(needs.attrs, k)])) } : undefined } : {});
+  const ctx = worn ? without(needs, worn, true) : (needs ? { res: needs.res || undefined, attrs: needs.attrs ? { need: Object.fromEntries(ATTR.map((k) => [k, needOf(needs, k)])), have: Object.fromEntries(ATTR.map((k) => [k, mostOf(needs.attrs, k)])) } : undefined } : {});
   // A line with several stat numbers: one of them will do. It is a group of its own next to the others.
   const either = [];
   const add = (list, key, min, label) => {
@@ -1891,7 +1903,7 @@ function search(o) {
   } else if (wr.fire + wr.cold + wr.lightning > 0) add(must, 'res_ele', five((wr.fire + wr.cold + wr.lightning) * 0.8));
   if (ctx.attrs) {
     const wa = attrOf(ws);
-    for (const k of ATTR) { const gap = floorOf(needs, k) - (ctx.attrs.have[k] || 0), ask = Math.max(Math.ceil(sure ? gap : Math.min(gap, wa[k])), nameAsk(k)); less(k, wa[k], ask); add(must, k, Math.min(ATTR_ASK, ask)); if (ask > ATTR_ASK) warns.push(labelOf(k) + ': ' + ask + ' needed from this piece, the search asks for ' + ATTR_ASK); }
+    for (const k of ATTR) { const gap = floorOf(needs, k, worn) - (ctx.attrs.have[k] || 0), ask = Math.max(Math.ceil(sure ? gap : Math.min(gap, wa[k])), nameAsk(k)); less(k, wa[k], ask); add(must, k, Math.min(ATTR_ASK, ask)); if (ask > ATTR_ASK) warns.push(labelOf(k) + ': ' + ask + ' needed from this piece, the search asks for ' + ATTR_ASK); }
   }
   // The off-hand of a spell or minion build keeps its Energy Shield.
   const es = kind === 'offhand' && build.levelKeys && worn ? parseInt(String((worn.props || {})['Energy Shield'] || '').replace(/,/g, ''), 10) || 0 : 0;
@@ -2113,7 +2125,11 @@ function needsOf(o) {
     // needOpen: the same as data, { str: { gems, level, need } | null }.
     const known = out.attrs && out.attrs.known !== false;
     out.needOpen = Object.fromEntries(ATTR.map((k) => [k, out.attrs ? openNeed(out.ledger, k, known ? out.attrs.have[k] : null) : null]));
-    out.needWhy = Object.fromEntries(ATTR.map((k) => [k, [needs[k].why, ledger.openText(out.needOpen[k])].filter(Boolean).join('. ')]));
+    // all: the need of the gems or of the worn item that asks for the most, the higher one. worn: the item when it sets the figure.
+    const top = Object.fromEntries(ATTR.map((k) => [k, wornNeeds(out).filter((q) => q.k === k && q.need > needs[k].need).sort((a, b) => b.need - a.need)[0] || null]));
+    if (out.attrs) { out.attrs.all = Object.fromEntries(ATTR.map((k) => [k, top[k] ? top[k].need : needs[k].need])); out.attrs.worn = Object.fromEntries(ATTR.filter((k) => top[k]).map((k) => [k, top[k].why])); }
+    for (const k of ATTR) if (out.needOpen[k] && top[k] && out.needOpen[k].need <= top[k].need) out.needOpen[k] = null;
+    out.needWhy = Object.fromEntries(ATTR.map((k) => [k, [(top[k] || needs[k]).why, ledger.openText(out.needOpen[k])].filter(Boolean).join('. ')]));
     // What the typed figures were taken as, for the page.
     out.typedNotes = [];
     if (out.attrFrom === 'typed') {

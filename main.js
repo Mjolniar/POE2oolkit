@@ -3684,7 +3684,7 @@ function treesData() {
     state: logState(name), name, none: !name && !own && !!treeState.character, className: treeMaps.characterClass(own && own.cls, b || {}), built: 'live', routes: treeOptimize.withRoute(c.base, routeInUse(b, p)),
     guide: last ? guideParts.nodesOf(last) : null, sets: guideParts.setsOf(inTree), setStage: inTree !== last ? inTree.name : '', stages: b ? b.phases.filter((x) => !x.older || x === live).flatMap(guideParts.nodesOf) : [], pins: p.treePins || [], unpin: p.treeUnpin || [], nodeAttr: p.treeNodeAttr || {}, manual: p.treeGates || {}, scan: p.treePoints || null, art: true, whole: true,
     saved: progressRead && tracker.taken[0] ? { passives: [...tracker.taken[0]], asc: [...tracker.ascIds[0]], level: p.level } : null,
-    attrs: { have: totalsKnown(n), low: n && n.attrs ? n.attrs.low : null, from: totalsFrom(n), split: n && n.attrs && n.attrs.known ? n.attrs.use : null, need: n && n.attrs ? n.attrs.need : null, why: (n && n.needWhy) || null, skills: ((last && last.gems) || []).map((g) => g[0]),
+    attrs: { have: totalsKnown(n), low: n && n.attrs ? n.attrs.low : null, from: totalsFrom(n), split: n && n.attrs && n.attrs.known ? n.attrs.use : null, need: n && n.attrs ? n.attrs.all || n.attrs.need : null, why: (n && n.needWhy) || null, skills: ((last && last.gems) || []).map((g) => g[0]),
       gems: [...new Set([...Object.keys(p.gemsOwned || {}), ...gearPlan.stageGems(b, last).map((g) => g[0])])], gemLevels: ledger.stageLevels(p.gemLevels, p.gemCopies, gearPlan.stageGems(b, last), last && last.hosted), hosted: ledger.hostsOf(last && last.gems, last && last.hosted) }
   });
   d.log = !!file;
@@ -3723,7 +3723,7 @@ function treeArgs(d, { b, p, last, live, n, base }) {
     prefer: [...(base.passive || []), ...((base['passive:alt'] || {}).steps || [])].map((s) => s.id),
     equipped: p.equipped || {}, gems: [...new Set([...Object.keys(p.gemsOwned || {}), ...gearPlan.goalGems(b, last)])], guideGems: ((last && last.gems) || []).map((g) => g[0]), gemLevels: ledger.stageLevels(p.gemLevels, p.gemCopies, gearPlan.stageGems(b, last), last && last.hosted), hosted: ledger.hostsOf(last && last.gems, last && last.hosted), skill: ledger.mainSkill(b, last) || '', buildProfile: (b || {}).profile || null,
     stage: last ? { gems: last.gems || [], hosted: last.hosted || null, mainSet: last.mainSet || 0, squire: last.squire || null } : null,
-    attrs: n && n.attrs ? { have: totalsKnown(n), about: n.attrs.have, split: n.attrs.known ? n.attrs.use : null, need: n.attrs.need, from: totalsFrom(n), set: Object.keys(p.attrNeed || {}) } : null,
+    attrs: n && n.attrs ? { have: totalsKnown(n), about: n.attrs.have, split: n.attrs.known ? n.attrs.use : null, need: n.attrs.all || n.attrs.need, worn: n.attrs.worn || {}, from: totalsFrom(n), set: Object.keys(p.attrNeed || {}) } : null,
     enemy: p.treeEnemy || 'mixed', assume: p.treeAssume || {}
   };
 }
