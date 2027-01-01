@@ -345,6 +345,10 @@ function looseStat(form) {
 //   number   the number, "<number>|<option>" for a stat of a list
 //   form     the text of the stat   neg   the site lists the line in the other direction: its value is negative there
 //   option   a stat of a list       alts  further numbers with the same text
+// The same modifier in the words of the trade site, where the game data has other words.
+const SITE_WORDS = { 'always poison on hit with attacks': '#% chance to poison on hit with attacks', '#% chance to daze on hit': 'dazes on hit', 'ambushing hits inflict corrupted blood equal to #% of damage': 'ambushing hits are corrupting' };
+// Lines that are searched as present, without their number: the roll is negative or the same on every item.
+const PRESENT = /^(enemies in your storms have -?#%|inflict haunted for # seconds? on blinding)/;
 function statNumber(tpl, tplRanged, item, kind) {
   const table = stats();
   const maps = kind === 'implicit' ? [table.implicit, table.explicit] : [table.explicit];
@@ -352,6 +356,7 @@ function statNumber(tpl, tplRanged, item, kind) {
   const forms = [];
   // A jewel line has its own stat number, with "(jewel)" at the end of its name.
   for (const f of [tpl, tplRanged]) { if (item.group === 'jewel') forms.push(f + ' (jewel)'); if (local(f)) forms.push(f + ' (local)'); forms.push(f); }
+  if (SITE_WORDS[tpl]) forms.push(SITE_WORDS[tpl]);
   if (item.group === 'weapon' && kind !== 'implicit' && extra().local[tpl]) return { number: extra().local[tpl], form: tpl, fromImplicit: false, alts: [] };
   // The site writes one line with "(Global)" at its end: "# Charm Slot (Global)".
   const look = (list) => {
@@ -687,14 +692,15 @@ const ROLL_UNSURE = /(?<!life )cost(?! efficiency)|requirement|damage taken|char
 // copy has. The lines a copy carries set its price. Read on poe2db.tw on 2026-12-28: Grip of Kulemak has three fixed lines and
 // up to four added modifiers, Against the Darkness has two modifiers from a pool of 25.
 const POOL_UNIQUES = { 'Grip of Kulemak': /presence area of effect|light radius/, 'Against the Darkness': null };
-// The lines of a modifier. Two lines that are one stat on the trade site are joined.
-function joined(mod) {
+// The lines of a modifier. Two lines that are one stat on the trade site are joined. asRead: without the bonus of a catalyst.
+function joined(mod, asRead) {
+  const up = (l) => (asRead ? l : raised(mod, l));
   const table = stats();
   const known = (tpl) => !!(table.explicit[tpl] || table.explicit[tpl + ' (local)'] || extra().options[tpl]);
   const out = [];
   for (let i = 0; i < mod.lines.length; i++) {
-    const a = raised(mod, mod.lines[i]);
-    const b = mod.lines[i + 1] && raised(mod, mod.lines[i + 1]);
+    const a = up(mod.lines[i]);
+    const b = mod.lines[i + 1] && up(mod.lines[i + 1]);
     if (b && !known(a.tpl)) {
       const two = Object.assign({}, a, { text: a.text + ' ' + b.text, tpl: a.tpl + '\n' + b.tpl, tplRanged: a.tplRanged + '\n' + b.tplRanged, values: a.values.concat(b.values), ranges: a.ranges.concat(b.ranges), ranged: a.ranged.concat(b.ranged) });
       if (known(two.tpl) || known(two.tplRanged)) { out.push(two); i++; continue; }
@@ -855,7 +861,7 @@ function plan(text) {
     // Few listings carry the same corruption line, so it is no part of the search. The card names it.
     if (mod.kind === 'corruption') for (const ln of mod.lines) rest.push({ label: ln.text + ' (corruption)', why: 'not searched' });
     if (mod.kind === 'rune' || mod.kind === 'enchant' || mod.kind === 'corruption' || mod.kind === 'mutated') continue;
-    for (const raw of mod.lines) {
+    for (const raw of joined(mod, true)) {
       const ln = raised(mod, raw);
       const hit = statNumber(ln.tpl, ln.tplRanged, item, mod.kind);
       const useRanged = hit && (hit.form === ln.tplRanged || hit.form === ln.tplRanged + ' (local)') && ln.tplRanged !== ln.tpl;
@@ -868,8 +874,11 @@ function plan(text) {
       const plain = ranges.length ? avg(useRanged ? raw.ranged : raw.values) : value;
       const plainMin = tierMin == null ? null : avg(raw.ranges.filter(Boolean).map(lower));
       // The site lists such a line in the other direction. A least value would find other items.
-      const rule = hit && hit.neg ? { weight: 0 } : weigh(hit ? hit.form : ln.tpl, item.group);
-      const e = { text: ln.text, tpl: hit && !hit.neg ? hit.form : ln.tpl, own: ln.tpl, tier: mod.tier, kind: mod.kind, value: plain, on: !vals.length, tierMin: plainMin, number: hit ? hit.number : '', alts: (hit && hit.alts) || [], implicit: !!(hit && hit.fromImplicit), weight: rule.weight, agg: rule.agg || '', pair: !!rule.pair, dps: !!rule.dps, maxTier: rule.maxTier || 0 };
+      const rated = hit && hit.neg ? { weight: 0 } : weigh(hit ? hit.form : ln.tpl, item.group);
+      // The line of a Bloodvial. The item was made for it, so no group leaves it out. Read 2026-12-31: a staff was priced at 14 Exalted Orbs by 344
+      // listings without its line.
+      const rule = hit && !hit.neg && mod.kind === 'fractured' && mod.name === 'of Blood' ? Object.assign({}, rated, { weight: 3 }) : rated;
+      const e = { text: ln.text, tpl: hit && !hit.neg ? hit.form : ln.tpl, own: ln.tpl, tier: mod.tier, kind: mod.kind, value: plain, on: !vals.length || PRESENT.test(ln.tpl) || !!SITE_WORDS[ln.tpl], tierMin: plainMin, number: hit ? hit.number : '', alts: (hit && hit.alts) || [], implicit: !!(hit && hit.fromImplicit), weight: rule.weight, agg: rule.agg || '', pair: !!rule.pair, dps: !!rule.dps, maxTier: rule.maxTier || 0 };
       for (const agg of rule.pair ? ['ele', 'chaos'] : rule.agg ? [rule.agg] : []) {
         if (!(plain > 0)) continue;
         totals[agg] += plain * (rule.times || 1);

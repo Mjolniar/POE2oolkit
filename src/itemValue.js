@@ -204,6 +204,14 @@ const VALUE = [
   [/^(companions deal #% increased damage|#% increased damage while your companion is in your presence)$/, 3, 'wanted', ''],
   [/^gain (#% of elemental damage as extra (fire|cold|lightning|chaos) damage)$/, 3, 'wanted', ''],
   [/^trigger (toxic pustule|blood pool|elemental discharge) /, 3, 'wanted', ''],
+  // The other lines of the Bloodvials (2026-12-31). Without a weight here the price check left the crafted line out of its search.
+  [/^trigger (accelerated growth|flesh chunks|skittering stone|impaling blade|blood nova) /, 3, 'wanted', ''],
+  [/^spend an? (power|endurance) charge if able when you .* to trigger /, 3, 'wanted', ''],
+  [/^grants skill: (level # )?(unleash|impurity|spellslinger|sigil of power|decompose)$/, 3, 'wanted', ''],
+  [/^(warcries inflict blind|lunar blessing remains active in |walking calamity remains active in |inflict haunted for # seconds? on blinding)/, 3, 'wanted', ''],
+  [/^(dazes on hit|ambushing hits are corrupting|#% chance to daze on hit|skills which can be boosted by elemental ground surfaces can\s+also be boosted by blood ground)$/, 3, 'wanted', ''],
+  [/^enemies in your storms have -?#% to all elemental resistances$/, 3, 'wanted', ''],
+  [/^pinned you inflict on rare or unique targets can be consumed /, 3, 'wanted', ''],
   [/^#% chance for skills to retain (#|\d+)% of glory on use$/, 3, 'wanted', ''],
   [/^#% to maximum quality$/, null, 'maxq', ''], // it raises the other lines, and their rolls already show it
   [/^# to spirit$/, { jewellery: 9, any: 6 }, 'spirit', ''],
