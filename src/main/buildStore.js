@@ -12,6 +12,7 @@ const LISTED = 15; // links in the menu
 // Fields of a character that are there only when they were read or typed: name link, picked stage, Gear tab entries, the
 // screen scans, pins, endgame ticks and the flask note.
 const CHAR_FIELDS = ['treePins', 'mainSet', 'treeUnpin', 'treeNodeAttr', 'treeNodeAt', 'treeRoute', 'gemLevels', 'gemCopies', 'gemsIn', 'socketsSeen', 'skillKeys', 'nameSeen', 'follow', 'follows', 'before', 'view', 'ownStage', 'attrNeed', 'resExtra', 'sheet', 'supportCap', 'nextPiece', 'spirit', 'treePoints', 'pins', 'endgame', 'flaskAck'];
+const { NONE } = require('../readyBuilds');
 const PRESET = 'preset:', LINKS = 'urls:', SAVED = 'saved:';
 
 const snapKeyOf = (choice) => (choice && choice.preset ? PRESET + choice.preset : LINKS + ((choice && choice.urls) || []).join('|'));
@@ -122,7 +123,7 @@ function makeBuildStore(d) {
     const at = links.length ? savedAt(links) : -1;
     return {
       links, preset: preset ? d.ready.nameOf(preset) : null,
-      choices: d.ready.list().map((x) => ({ id: PRESET + x.id, label: x.name, group: 'Ready-made' }))
+      choices: d.ready.list().map((x) => ({ id: PRESET + x.id, label: x.name, group: x.id === NONE ? 'Without a guide' : 'Ready-made' }))
         .concat((d.state().savedBuilds || []).map((x, k) => ({ id: SAVED + k, label: x.title + ' (' + x.cls + ')', group: 'Your saved links' }))),
       current: preset ? PRESET + preset : at < 0 ? '' : SAVED + at
     };

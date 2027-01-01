@@ -362,13 +362,13 @@ function sections(ctx) {
       if (recent.length === RECENT) break;
       if (c !== last && !same(c, last) && !recent.some((x) => same(x, c))) recent.push(c);
     }
-    const own = ctx.ownListings, reading = inputOf(i).build ? readingOf(inputOf(i), String(ctx.key('scan')).replace('Control', 'Ctrl')) : null;
-    const list = stepsFor(i).filter((s) => !(reading && s.act && s.act.type === 'captureStart')); // the reading line has this button
+    const free = !!(ctx.builds()[i] || {}).free, own = ctx.ownListings, reading = !free && inputOf(i).build ? readingOf(inputOf(i), String(ctx.key('scan')).replace('Control', 'Ctrl')) : null;
+    const list = free ? [] : stepsFor(i).filter((s) => !(reading && s.act && s.act.type === 'captureStart')); // the reading line has this button
     const ask = own.view().listed.filter((e) => e.open && (e.worth || e.left)); // from 1 Chaos Orb. Prices has every one
     return {
       last: last ? Object.assign(viewOf(last, rates, own.of(last)), { lines: [], brief: [], wear: wearOf(last, i) }) : null,
       recent: recent.map((c) => rowOf(c, rates, own.of(c))), own: ask.length ? Object.assign({}, ask[0], { more: ask.length - 1 }) : null,
-      craft: has('craft') ? craftView(ctx.craft()) : null, step: list[0] || null, more: Math.max(0, list.length - 1), copy: copyWhy(), reading
+      craft: has('craft') ? craftView(ctx.craft()) : null, step: list[0] || null, more: Math.max(0, list.length - 1), copy: copyWhy(), reading, free
     };
   }
 
@@ -464,12 +464,12 @@ function sections(ctx) {
   const setsOf = (T, o) => (T.sets && T.sets.length ? { list: T.sets, points: steps.weaponPoints(o.questsAll, o.player.level) } : null);
   function build() {
     const i = ctx.who(), all = ctx.builds(), b = all[i];
-    if (!b) return { pid: i, none: true };
+    if (!b || b.free) return { pid: i, none: true, free: !!b, players: b && ctx.players() > 1 ? all.map((x, k) => ({ id: k, label: x.label + ', ' + (x.free ? 'No build' : x.className) })) : null };
     const o = inputOf(i), p = o.player, live = ctx.phase(b, p.level), at = p.view == null ? live : Math.max(0, Math.min(b.phases.length - 1, p.view)), ph = b.phases[at];
     const route = at === live ? o.route : null, T = steps.treeOf(o, at) || treeOfRoute(p, route), attrs = steps.attrsOf(o), G = steps.gemsOf(o, at), W = p.worn || {};
     const list = stepsFor(i), low = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, ''), asc = new Set((p.ascTaken || []).map(low)), had = (n) => asc.has(low(n)), A = ascPlan.planOf(o, at);
     return {
-      pid: i, players: ctx.players() > 1 ? all.map((x, k) => ({ id: k, label: x.label + ', ' + x.className })) : null,
+      pid: i, players: ctx.players() > 1 ? all.map((x, k) => ({ id: k, label: x.label + ', ' + (x.free ? 'No build' : x.className) })) : null,
       title: b.title || '', cls: b.className + (b.ascendancy ? ', ' + b.ascendancy : ''), asc: b.ascendancy || '', className: b.className,
       stage: { at, live, names: b.phases.map((x) => x.name + ' (' + (x.older ? 'older version' : x.min === x.max ? x.min : x.min + ' to ' + x.max) + ')'), own: engine.ownStageOf(b) === live }, // own: the player chose the current stage
       steps: list, stepsNote: steps.stepsNote(o), totals: totalsOf(o),
@@ -500,7 +500,7 @@ function sections(ctx) {
     return {
       pid: i,
       build: { title: b ? b.title || '' : '', cls: b ? b.className + (b.ascendancy ? ', ' + b.ascendancy : '') : '', choices: links.choices || [], current: links.current || '' },
-      char: p.charName || '', needName: !!b && !p.charName && (!b.classMatch || b.classMatch === '.'), noLine: !!p.charName && p.nameSeen === false && !!log.ok, level: p.level || 0, guides: { at: g.fetchedAt || null, stages: g.stages || 0, busy: !!g.busy, errors: g.errors || [] },
+      char: p.charName || '', needName: !!b && !b.free && !p.charName && (!b.classMatch || b.classMatch === '.'), noLine: !!p.charName && p.nameSeen === false && !!log.ok, level: p.level || 0, guides: { at: g.fetchedAt || null, stages: g.stages || 0, busy: !!g.busy, errors: g.errors || [] },
       players: ctx.players() > 1 ? ctx.players() : null, beside: !!ctx.beside && ctx.beside(), plays: ctx.plays ? ctx.plays() : 0, league: ui.league, log: { ok: !!log.ok, path: ctx.logPath(), typed: !!ctx.logTyped() },
       filter: { at: f.at || null, saved: !!f.path, error: f.error || '', auto: !!f.auto },
       look: { theme: ui.theme, themes: ctx.themes, scale: ui.scale }, screens: ctx.screens(), sell: sellOf(),

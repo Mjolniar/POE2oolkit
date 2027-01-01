@@ -18,6 +18,7 @@
 // Filter names: the filter list of the trade site, read 2026-12-23. Every figure of the table is an ask or an exchange rate, and every figure of
 // a search is an ask. An ask is an unsold offer.
 const sellPrice = require('./sellPrice');
+const gemData = require('./gemData');
 
 // The searches of this file. on: every kind has a search. kinds: the kinds that have one with on: false. The others show the table figure or the reason.
 const OTHER_SEARCH = { on: false, kinds: ['waystone'] };
@@ -54,12 +55,8 @@ const RELIC_STATS = {
 };
 // One line of a life flask has two numbers on the site: "increased Amount Recovered" and "increased Life Recovered".
 const TWIN = { 'Life Flasks': { 700317374: '1261982764', 1261982764: '700317374' } };
-// Spirit gems (poe2db.tw, read 2026-12-28). They are cut from an Uncut Spirit Gem, every other skill gem from an Uncut Skill Gem.
-const SPIRIT = new Set(('Grim Feast|Raging Spirits|Ravenous Swarm|Withering Presence|Blasphemy|Cast on Minion Death|Barrier Invocation|Cast on Critical|Sacrifice|Plague Bearer|Alchemist\'s Boon|Wind Dancer|' +
-  'Herald of Ice|Herald of Thunder|Herald of Plague|Projected Mirage|Combat Frenzy|Rhoa Mount|Trinity|Arcane Parry|Seething Metal|Herald of Blood|War Banner|Defiance Banner|Overwhelming Presence|Berserk|' +
-  'Dread Banner|Jagged Edge|Scrap Collector|Ghost Dance|Grim Bargain|Trail of Caltrops|Cloak of Darkness|Iron Ward|Magma Barrier|Scavenged Plating|Herald of Ash|Time of Need|Arctic Armour|Convalescence|' +
-  'Mana Remnants|Spirits of Solerai|Blink|Siphon Elements|Elemental Invocation|Archmage|Cast on Elemental Ailment|Elemental Conflux|Attrition|Shard Scavenger|Charge Regulation|Lingering Illusion|Cast on Dodge|' +
-  'Reaper\'s Invocation|Briarpatch|Savage Fury|Barkskin|Wolf Pack|Eternal Rage|Feral Invocation').split('|'));
+// The Spirit gems and the gem a skill is cut from: src/gemData.js.
+const SPIRIT = gemData.SPIRIT_GEMS;
 // Kalguuran gems are rewards of Runeshape combinations. No uncut gem makes them, and a Thaumaturgic Flux sets the level of a skill gem of them
 // (poe2db.tw, Runeshape Combinations and Hollow Shell, read 2026-12-28; data/craft-items.json).
 const KALGUUR = new Set(('animus exchange|animus splinters|bitter dead|concussive runes|conductive runes|detonate living|eternal march|explosive transmutation|fist of kalguur|fragments of the past|frostflame nova|' +

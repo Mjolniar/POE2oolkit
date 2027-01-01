@@ -12,6 +12,7 @@
 <main>
   <h1>Build setup</h1>
   <p class="lead">Paste a Mobalytics build link or character link, one per line. The app reads skills, tree and gear from it. A newer version of the guide is read with Refresh on the Settings page.</p>
+  <p class="lead">No build: price checks, Ritual offers, Runeshape rewards and the atlas work without a guide. A build can be added later on the Settings page.</p>
   <div class="row" role="group" aria-labelledby="countName">
     <span id="countName" class="dim">Players</span>
     <button type="button" id="one" aria-pressed="false">1 player</button>
@@ -21,6 +22,7 @@
 </main>
 <footer>
   <p id="note" role="status"></p>
+  <button type="button" id="none" hidden>Start without a build</button>
   <button type="button" id="save" disabled>Save and start</button>
 </footer>
 <!-- One section for each player. setup.js fills in the number and the names of the fields. -->

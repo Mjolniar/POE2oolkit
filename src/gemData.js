@@ -21,6 +21,16 @@ const at = (v, level) => (!Array.isArray(v) ? (v === undefined ? null : v) : lev
 // A range [low, high] is a list of two numbers. A list per level has 40 entries.
 const damageAt = (o, level) => o && Object.fromEntries(Object.entries(o).map(([t, v]) => [t, v.length === LEVELS ? at(v, level) : v]));
 
+// Spirit gems (poe2db.tw, Uncut Spirit Gem, read 2026-12-28 and 2027-01-01). They are cut from an Uncut Spirit Gem, every other skill gem from an Uncut Skill Gem.
+const SPIRIT_GEMS = new Set(('Grim Feast|Raging Spirits|Ravenous Swarm|Withering Presence|Blasphemy|Cast on Minion Death|Barrier Invocation|Cast on Critical|Sacrifice|Plague Bearer|Alchemist\'s Boon|Wind Dancer|' +
+  'Herald of Ice|Herald of Thunder|Herald of Plague|Projected Mirage|Combat Frenzy|Rhoa Mount|Trinity|Arcane Parry|Seething Metal|Herald of Blood|War Banner|Defiance Banner|Overwhelming Presence|Berserk|' +
+  'Dread Banner|Jagged Edge|Scrap Collector|Ghost Dance|Grim Bargain|Trail of Caltrops|Cloak of Darkness|Iron Ward|Magma Barrier|Scavenged Plating|Herald of Ash|Time of Need|Arctic Armour|Convalescence|' +
+  'Mana Remnants|Spirits of Solerai|Blink|Siphon Elements|Elemental Invocation|Archmage|Cast on Elemental Ailment|Elemental Conflux|Attrition|Shard Scavenger|Charge Regulation|Lingering Illusion|Cast on Dodge|' +
+  'Reaper\'s Invocation|Briarpatch|Savage Fury|Barkskin|Wolf Pack|Eternal Rage|Feral Invocation').split('|'));
+// A skill with another name on its uncut gem. The cut gem is used on a monster and becomes the skill with that monster (poe2db.tw, Bind Spectre and Tame Beast, read 2027-01-01).
+// The name is in data/skills.json: a skill with binds, or an old name that starts with Bind.
+const CUT_AS = once(() => Object.fromEntries(Object.entries(file('skills').aliases || {}).filter(([old]) => /^Bind /.test(old)).map(([old, now]) => [now, old]).concat(Object.entries(file('skills').skills).filter(([, s]) => s.binds).map(([n, s]) => [s.binds, n]))));
+
 // ---- names ----
 // Case, accents, curly apostrophes and the word Support at the end do not count.
 const fold = (s) => String(s === undefined || s === null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase().replace(/ support$/, '');
@@ -42,6 +52,8 @@ function boundOf(name) {
   const m = /^([^:]+): *(.+)$/.exec(String(name || '')), gem = m && INDEX.skill().get(fold(m[1]));
   return gem && file('spirit').skills[gem] && file('spirit').skills[gem].spirit.byMonster ? { gem, monster: INDEX.monster().get(fold(m[2])) || (/^\{/.test(m[2]) ? null : m[2]) } : null;
 }
+// The name of the gem to cut for a skill that is bound to a monster, '' for every other one.
+const cutName = (name) => { const b = boundOf(name), skill = b ? b.gem : INDEX.skill().get(fold(name)); return CUT_AS()[skill] || ''; };
 // The present name of a skill or support, null when the data has none. kind: 'skill', 'support', 'minion' or 'monster'.
 function nameOf(name, kind) {
   if (kind) {
@@ -290,4 +302,4 @@ function attrOf(name, as) {
   return most > 0 ? ATTRS[r.indexOf(most)] : '';
 }
 
-module.exports = { attrOf, GEMS, fold, at, nameOf, boundOf, skillOf, rowsOf, setNo, holderOf, attackOf, partAt, supportOf, helpersOf, keyName, fits, rpnText, reserveOf, spiritOf, qualityReserve, buffsOf, minionsOf, minionOf, monstersOf, minionLine };
+module.exports = { attrOf, GEMS, SPIRIT_GEMS, cutName, fold, at, nameOf, boundOf, skillOf, rowsOf, setNo, holderOf, attackOf, partAt, supportOf, helpersOf, keyName, fits, rpnText, reserveOf, spiritOf, qualityReserve, buffsOf, minionsOf, minionOf, monstersOf, minionLine };

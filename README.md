@@ -22,7 +22,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 1. Download the zip or the portable exe from **Releases**.
 2. Zip: unpack it to a folder and start `Exile Toolkit.exe`. Portable: start the exe.
 3. The file is not signed. Windows can show a warning on the first start.
-4. Paste the link of a build in the setup window, press **Load build**, then **Save and start**.
+4. Paste the link of a build in the setup window, press **Load build**, then **Save and start**. **Start without a build** skips this step. The Build page and the loot filter need a guide.
 
 - Updates: the program looks for a new release on GitHub at the start and every 6 hours. Settings has the switch for the automatic install.
 - Settings: `%APPDATA%\Exile Toolkit`. Checks and logs: `Documents\Exile Toolkit\capture`.

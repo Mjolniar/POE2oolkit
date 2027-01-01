@@ -54,7 +54,8 @@ window.Pages.home = (() => {
           '<p><b>No craft is proven to pay. Buy no base.</b></p>' + (near ? K.line('Closest: ' + near.name + '.') + (near.needText ? K.line('It needs a chance of ' + near.needText + '.' + (near.rangeText ? ' Not proven: ' + near.rangeText + '.' : ''), 'dim') : '') : n.none ? K.line(K.count(n.none, 'target') + (n.none === 1 ? ' has' : ' have') + ' no measured price.', 'dim') : '');
     return K.head('Craft') + body + price + K.row(K.act('page', 'Open Craft', { page: 'craft' }));
   }
-  function step(s, more) {
+  function step(s, more, free) {
+    if (free) return K.head('Build') + K.line('No build is in use.', 'dim') + K.row(K.use('open', 'Add a build', { page: 'settings' }));
     const open = K.use('open', s && s.sub === 'tree' ? 'Show on the tree' : 'Open Build', { page: 'build', sub: s && s.sub ? s.sub : 'character', go: s ? K.goOf(s) : null });
     if (!s) return K.head('Build') + K.line('No open step.', 'dim') + K.row(open);
     const buy = s.buy && !s.search ? [s.buy, s.short].filter(Boolean).join(', ') : ''; // the item to buy with its price. The text of a step with a search names the item
@@ -68,7 +69,7 @@ window.Pages.home = (() => {
   const controls = (html) => html.split('<button').length - 1;
   const words = (html) => html.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   function parts(h, ctx) {
-    const out = { homeLast: last(h.last, h.copy, ctx), homeOwn: listing(h.own, ctx), homeRecent: '', homeCraft: h.craft === null ? '' : craft(h.craft), homeStep: step(h.step, h.more), homeRead: reading(h.reading, h.step) };
+    const out = { homeLast: last(h.last, h.copy, ctx), homeOwn: listing(h.own, ctx), homeRecent: '', homeCraft: h.craft === null ? '' : craft(h.craft), homeStep: step(h.step, h.more, h.free), homeRead: reading(h.reading, h.step) };
     const faults = Array.isArray(ctx.faults) ? ctx.faults.map((f) => f.text + ' ' + ((f.act || {}).label || '')) : [];
     const used = Object.values(out).concat(faults).reduce((n, t) => n + words(t), BAR), held = Object.values(out).reduce((n, t) => n + controls(t), BAR_KEYS) + (Array.isArray(ctx.faults) ? ctx.faults.filter((f) => f.act).length : 0);
     const fits = (html) => used + words(html) <= LIMIT && held + controls(html) <= KEYS;

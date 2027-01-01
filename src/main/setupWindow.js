@@ -8,6 +8,7 @@
 const path = require('path');
 const { snapKeyOf, sameBuild, linksOf } = require('./buildStore');
 
+const { NONE } = require('../readyBuilds');
 const PAGE = path.join(__dirname, '..', '..', 'renderer', 'setup.html');
 const NO_LINKS = { error: 'Paste at least one build link.' };
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -59,13 +60,14 @@ function makeSetupWindow(d) {
   // A build is read before anything is stored: links that give no build leave the setup as it was. A player with
   // another build than before keeps the old build's gear and passives under that build, the same as Change build. A page
   // added to the build or taken from it is no other build: the player stays as it is.
-  d.handleApp('setup:save', async (_e, { setup, charNames }) => {
+  // noBuild: a player who is shown and has no link gets the choice "No build".
+  d.handleApp('setup:save', async (_e, { setup, charNames, noBuild }) => {
     if (!setup || !Array.isArray(setup.players)) return NO_LINKS;
     const state = d.state(), prev = state.setup.players, names = state.players.map((p) => p.charName), count = setup.count === 1 ? 1 : 2, pair = [0, 1];
     let wrong = '';
     // A player with no link keeps the ready-made build. A bad link of a player who is not shown is left out.
     const next = pair.map((k) => {
-      const typed = setup.players[k] || {}, { urls, bad } = linksOf(typed.urls, d.isStored), preset = (prev[k] || {}).preset;
+      const typed = setup.players[k] || {}, { urls, bad } = linksOf(typed.urls, d.isStored), preset = noBuild === true && k < count ? NONE : (prev[k] || {}).preset;
       if (bad.length && k < count) wrong = wrong || bad[0];
       return urls.length || !preset ? { urls, levels: urls.length ? levelsOf(k, urls, typed.levels) : {} } : { urls: [], levels: {}, preset };
     });

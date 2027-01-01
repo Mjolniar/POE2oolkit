@@ -2162,6 +2162,7 @@ function flasksView(i) {
 // from for a ring, a jewel or a charm, and for a weapon or off-hand with more than one place, [{ slot, label, name }]. A jewel has a place for each jewel socket taken in the tree.
 // figures: a unique the guide names is compared with the worn item too.
 function judgeItem(item, i, figures) {
+  if ((BUILDS[i] || {}).free) return null; // no build: an item is no upgrade and no step
   const c = charOf(i), hands = character.placesFor(item, BUILDS[i], c, liveStage(i)).filter((k) => character.HANDS.includes(k));
   if (hands.length) return judgeHand(item, i, figures, c, hands);
   const r = judgeOnly(item, i, figures), kind = r && r.slot;
@@ -2227,11 +2228,13 @@ function gearView(i) {
     const at = engine.phaseFor(b, p.level), phase = b.phases[at], worn = p.equipped || {}, c = charOf(i), other = character.otherSet(c);
     const rows = gearPlan.check(b, at, worn, needs, { ring: placesIn(i, 'ring'), jewel: placesIn(i, 'jewel'), other }, character.socketsOf(c));
     const { res, resFrom, resStale, attrs, attrFrom, needFrom, needWhy, needOpen, resOpen, resOff } = needs;
-    return {
+    const out = {
       rows, guide: guideView(i, at), goals: gearPlan.goalList(b, worn, needs, loadStackTable(), Date.now(), undefined, other), plan: gearPlan.plan(rows, needs, gearPlan.openOf(needs)),
       needs: { res, resFrom, resStale, attrs, attrFrom, needFrom, needWhy, needOpen, guideNeed: attrs ? attrs.need : phase.attrs || {}, ...(resOpen ? { resOpen } : null), ...(resOff ? { resOff } : null) }, summary: withParts(gearPlan.summaryOf(needs), needs, other),
       profile: guideSettings.viewOf(b, phase), defence: b.defence || ''
     };
+    Object.defineProperty(out.needs, 'ledger', { value: needs.ledger, enumerable: false }); // for the Spirit of the gems (src/canUse.js). It is not sent to a window
+    return out;
   } catch (e) {
     exitLog('gear check failed ' + ((e && e.stack) || e));
     return { rows: [], plan: { order: [], short: [], from: null }, needs: {}, defence: '', summary: null, profile: null };
@@ -2516,7 +2519,7 @@ function faultsView() {
   if (old) out.push({ key: 'settings', text: old, act: null });
   for (const f of safeFile.faults()) if (f.file === statePath() || path.dirname(f.file) === captureDir()) out.push({ key: 'file-' + path.basename(f.file), text: f.text, act: null });
   if (!guideStatus.busy) state.setup.players.slice(0, setupCountNow()).forEach((sp, i) => {
-    if (hasBuild(sp) && (!BUILDS[i] || BUILDS[i].missing)) out.push({ key: 'guide-' + i, text: 'The guide of player ' + (i + 1) + ' is not stored and the site did not answer. Refresh the guides on the Settings page.', act: null });
+    if (hasBuild(sp) && (!BUILDS[i] || (BUILDS[i].missing && !BUILDS[i].free))) out.push({ key: 'guide-' + i, text: 'The guide of player ' + (i + 1) + ' is not stored and the site did not answer. Refresh the guides on the Settings page.', act: null });
   });
   const helper = clipWatch.state();
   if (helper.text) out.push(helper.restartAt ? { key: 'watcher', text: helper.text.replace(/ Restart in .*$/, ''), act: null, until: helper.restartAt } : { key: 'watcher', text: helper.text, act: null });
@@ -3312,10 +3315,13 @@ function keepRanges(urls) {
 }
 
 // ---------- ready-made builds (folder builds/, src/readyBuilds.js) ----------
-const ready = require('./src/readyBuilds').open();
+const readyBuilds = require('./src/readyBuilds'), ready = readyBuilds.open();
+// The choice "No build": an empty build, so every page and window has a player. free: no guide is expected. The Build page, the loot filter and the gear advice leave it out.
+const freeBuild = (i) => withFacts(Object.assign(importer.emptyBuild({ id: 'p' + (i + 1), label: 'P' + (i + 1), accent: ACCENTS[i], title: 'No build', urls: [] }), { free: true, preset: readyBuilds.NONE }));
 // The facts of the build data come from the guide as it is loaded, before enrichBuild. char: the character with the typed settings of this guide.
 function withFacts(b, char) { b.classBase = TREE_INDEX.classBase[b.className] || [0, 0, 0]; guideSettings.use(b, char); return engine.enrichBuild(guideParts.dropGoneSupports(guideParts.dropShieldSkills(b)), BUILD_DATA); }
 function presetBuild(i, key, char) {
+  if (key === readyBuilds.NONE) return freeBuild(i);
   const b = ready.read(key);
   if (!b) return null;
   Object.assign(b, { label: 'P' + (i + 1), accent: ACCENTS[i], preset: key });
@@ -3380,7 +3386,7 @@ function filterBuild(b, i) {
 }
 // The two filter files (src/main/filterFiles.js).
 const filterFiles = makeFilterFiles({
-  name: EDITION.name, documents: () => app.getPath('documents'), userData: () => app.getPath('userData'), builds: () => BUILDS, send, fetch: webFetch, filterBuild, mapsFilterSoon: (manual, wait) => mapsFilterSoon(manual, wait), mapsInputs: () => mapsInputs(),
+  name: EDITION.name, documents: () => app.getPath('documents'), userData: () => app.getPath('userData'), builds: () => BUILDS.filter((b) => !b.free), send, fetch: webFetch, filterBuild: (b) => filterBuild(b, BUILDS.indexOf(b)), mapsFilterSoon: (manual, wait) => mapsFilterSoon(manual, wait), mapsInputs: () => mapsInputs(),
   pushAll: () => pushAll(), league: () => uiState().league, topLevel: () => Math.max(...state.players.slice(0, BUILDS.length).map((p) => p.level || 1)), log: exitLog,
   // The filter of the last run has both players. The one of another folder is of the present character.
   stop: () => (buildMissing() ? 'Not written. A guide is not stored' : place.hidden ? 'Not written with the settings of another folder' : '')
@@ -3400,7 +3406,7 @@ function mapsInputs() {
   const league = uiState().league, players = state.players.slice(0, BUILDS.length), fm = require('./src/filterMaps');
   const prices = loadStackTable();
   return { prices, uniques: loadUniques(), demand: require('./src/buildDemand').rows(), checks: loadChecks(), targets: EDITION.craft ? require('./src/craftTargets').ALL : [], pay: fm.passing({ table: loadCraftValues(), prices, league, craft: state.craft, ledger: loadLedger() }),
-    builds: BUILDS.map(filterBuild), worn: players.map((_, i) => fm.weaponOf(((charOf(i).slots || {}).weapon || {}).raw)).filter(Boolean),
+    builds: BUILDS.map((b, i) => (b.free ? null : filterBuild(b, i))).filter(Boolean), worn: players.map((_, i) => fm.weaponOf(((charOf(i).slots || {}).weapon || {}).raw)).filter(Boolean),
     sword: players.map((_, i) => fm.swordOf(((charOf(i).slots || {}).weapon || {}).raw)).find(Boolean) || null };
 }
 
@@ -3452,7 +3458,7 @@ function setupCountNow() { return state.setup.count === 1 ? 1 : 2; }
 // The player has a link or a ready-made build.
 const hasBuild = (sp) => !!sp && !!(sp.preset || (sp.urls || []).length);
 // A player with saved links has no build: the page of the links is not stored (pages.json is new or was damaged).
-const buildsThere = () => BUILDS.filter((b) => !b.missing).length;
+const buildsThere = () => BUILDS.filter((b) => !b.missing || b.free).length;
 const buildMissing = () => buildsThere() < state.setup.players.slice(0, setupCountNow()).filter(hasBuild).length;
 // Reads the saved links at the start when a build is missing. The windows are made when the pages are there, or
 // after 20 seconds with what is there. With no build at all Build setup opens.
@@ -3542,17 +3548,19 @@ async function changeBuild(i, urls, preset) {
   if (changing) { send(i, 'toast', { text: 'Another guide is still loading. Try again when it is there.' }); return; }
   if (preset && ready.has(preset)) {
     captureStop('Gear capture stopped. Another build was loaded.', true);
+    const who = { charName: state.players[i].charName, level: state.players[i].level };
     saveSnap(i);
     state.setup.players[i] = { urls: [], levels: {}, preset };
     const back = loadSnap(i);
     rebuildBuilds();
+    if (preset === readyBuilds.NONE && !back) Object.assign(state.players[i], who);
     const known = characterBack(i);
     saveState();
     updateTray();
     pushAll();
     pushTrees();
     if (state.filterAuto !== false) writeFilter(false);
-    say('Loaded: ' + ready.nameOf(preset) + (back ? '. Your progress on it is back.' : known));
+    say(preset === readyBuilds.NONE ? 'No build is in use. The progress on your build is saved. Settings, Build takes it back.' : 'Loaded: ' + ready.nameOf(preset) + (back ? '. Your progress on it is back.' : known));
     refreshGuides(false);
     return;
   }

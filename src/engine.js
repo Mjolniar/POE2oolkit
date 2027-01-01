@@ -233,7 +233,12 @@ function levelOfTier(gems, tier) {
   if (!tierLevels.has(gems)) tierLevels.set(gems, Object.values(gems).reduce((o, g) => { if (!g.support && g.tier && g.level && !(g.tier in o)) o[g.tier] = g.level; return o; }, {}));
   return tierLevels.get(gems)[tier] || 1;
 }
+// A skill gem comes from an Uncut Spirit Gem when the list of them has it (gemData.SPIRIT_GEMS). The skill alone does not tell: a skeleton reserves Spirit and comes from an Uncut Skill Gem.
 function gemFacts(gems, name) {
+  const u = factsOf(gems, name), skill = u && !u.support && (gemData.nameOf(uniqueName(name), 'skill') || uniqueName(name)), cut = skill && !u.special ? gemData.cutName(skill) : '';
+  return !skill ? u : Object.assign(u, { spirit: gemData.SPIRIT_GEMS.has(skill) }, cut ? { cutAs: cut } : null);
+}
+function factsOf(gems, name) {
   if (!Object.keys(gems).length) return null;
   const plain = uniqueName(name), own = gems[name] || gems[plain], skill = own && own.support ? null : gemData.nameOf(plain, 'skill'), s = skill && gemData.skillOf(skill);
   // A row with tier 0 for a skill that no item and no passive grants: the tier of data/skills.json counts.

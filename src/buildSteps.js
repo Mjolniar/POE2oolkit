@@ -308,6 +308,15 @@ const KIND = { skill: 'Skill gem', spirit: 'Spirit gem', support: 'Support gem' 
 const FROM = { skill: 'Uncut Skill Gem', spirit: 'Uncut Spirit Gem', support: 'Uncut Support Gem' };
 // as: what the guide uses the gem as, for a gem with no data.
 const kindOf = (u, as) => (!u ? as : ['special', 'support', 'spirit'].find((k) => u[k]) || 'skill');
+// The gem to cut for a skill that is bound to a monster: { gem: 'Bind Spectre', skill: 'Spectre', monster: the one the guide names, or '' }, else null.
+// A build file can name the monster of a stage: phase.bound = [{ skill, monster, spirit, which: a sentence on the right one, at: the place }].
+const bindOf = (name, u, ph) => { if (!u || !u.cutAs) return null; const b = gemData.boundOf(name), skill = b ? b.gem : gemData.nameOf(name, 'skill') || name, own = ((ph && ph.bound) || []).find((x) => x.skill === skill) || {}; return Object.assign({ gem: u.cutAs, skill }, own, { monster: (b && b.monster) || own.monster || '' }); };
+// How a bound gem is made, and its Spirit: the cost depends on the monster. S: the Spirit of canUse.skillCheck, or null. of: the monster that figure counts for.
+function bindText(x, S, of) {
+  if (x.spirit) { const free = S ? S.free : null, off = free == null ? 0 : Math.max(0, x.spirit - free); S = { cost: x.spirit, free, off }; of = ''; }
+  return 'Cut ' + x.gem + '. ' + (x.skill === 'Spectre' ? 'Use it on the corpse of ' + (x.monster || 'a monster') : 'Capture ' + (x.monster || 'a beast') + ' with it') + ': the gem becomes ' + x.skill + ' with that monster. ' + [x.at, x.which].filter(Boolean).map((t) => t + '. ').join('') +
+    (x.monster ? '' : 'The guide names no monster for this stage. ') + (S ? 'It reserves ' + S.cost + ' Spirit' + (of ? ' with ' + of : '') + (S.free == null ? '.' : ', ' + S.free + ' free.') + (S.off ? ' Turn off ' + S.off + ' Spirit of other skills first.' : '') : 'It reserves Spirit.') + (x.monster ? '' : ' Another monster has another cost.');
+}
 // { rows: [{ skill, set, supports: [{ name, isNew, later, own }], level, isNew, locked, tag, own }], notes, options,
 //   missing: [{ name, kind, from, level, later }], have, need, got: [name], usable: [name] }
 //   later   level the gem can be used or found at, 0 when it can be used now
@@ -362,7 +371,7 @@ function gemsOf(o, at) {
     const was = before.get(g.skill), u = info[g.skill];
     return Object.assign({
       skill: g.skill, set: String(g.set || '').replace(/^(?:set)?(?=\d)/, 'Set '), tag: g.tag, isNew: !!prev && !was && !g.tag && !owned[g.skill], step: '', type: g.tag === 'opt' || either.has(g.skill) || open.has(g.skill),
-      level: u && u.level > 1 ? u.level : 0, locked: !!later(g.skill), own: inHand(g.skill), attr: gemData.attrOf(g.skill, 'skill'), have: !!owned[g.skill] || !!inHand(g.skill), other: ((p.socketsSeen || {})[g.skill] || {}).other || [], gone: (ph.gone || []).filter(([s]) => s === g.skill).map(([, name]) => name), cut: cutOf(g.skill), from: FROM[kindOf(u, 'skill')] || '',
+      level: u && u.level > 1 ? u.level : 0, locked: !!later(g.skill), own: inHand(g.skill), attr: gemData.attrOf(g.skill, 'skill'), have: !!owned[g.skill] || !!inHand(g.skill), other: ((p.socketsSeen || {})[g.skill] || {}).other || [], gone: (ph.gone || []).filter(([s]) => s === g.skill).map(([, name]) => name), cut: cutOf(g.skill), from: FROM[kindOf(u, 'skill')] || '', bind: bindOf(g.skill, u, ph),
       supports: g.sups.map((name) => ({ name, isNew: !!was && !was.has(name) && !owned[name], later: laterIn(g, name), own: inHand(name), attr: gemData.attrOf(name, 'support'), have: guideParts.inSocket(p, g.skill, name), cut: cutOf(name) }))
         .concat(put.filter((x) => x.skill === g.skill && !g.sups.includes(x.puts.name)).map((x) => ({ name: x.puts.name, isNew: false, later: 0, own: inHand(x.puts.name), attr: gemData.attrOf(x.puts.name, 'support'), have: true, cut: cutOf(x.puts.name) })))
     }, g.inside ? { inside: g.inside } : {});
@@ -386,6 +395,7 @@ function gemsOf(o, at) {
     rows.forEach((r, i) => r.supports.forEach((s, j) => { const x = plan.get(i + '|' + j); if (x) s.fit = x; }));
   }
   for (const r of rows) r.aim = (info[r.skill] || {}).special || (r.locked && idx === stageOf(o)) ? null : canUse.levelAim(r.skill, idx === stageOf(o) ? lv : Math.max(ph.min || 1, 1), H);
+  for (const r of rows) if (r.bind && !r.have) r.bind.text = bindText(r.bind, (r.fit && r.fit.spirit) || null, r.bind.monster || ((H && H.C && H.C.profile) || {}).minion || '');
   const placed = (skill, name) => !!(p.gemsIn || {})[skill + '|' + name], ideas = supportPick.ideasOf({ build: b, idx, level: idx === stageOf(o) ? lv : Math.max(ph.min || 1, 1), rows, H, marked: placed });
   // second: the skill has a gem with supports of its own too, so the one in this gem is another gem with a mark of its own.
   const canUseSecond = (x) => (H && !(info[x.skill] || {}).special ? canUse.skillCheck(H, { name: x.skill, level: x.cut || 1 }) : null);
@@ -401,7 +411,7 @@ function gemsOf(o, at) {
     seen.add(name);
     const u = info[name], kind = kindOf(u, gems.some((x) => x.skill === name) ? 'skill' : 'support');
     const homes = kind === 'support' ? gems.filter((x) => x.sups.includes(name) && !guideParts.inSocket(p, x.skill, name)) : [], wait = homes.map((x) => laterIn(x, name)), first = homes.filter((x, k) => wait[k] === Math.min(...wait));
-    const g = { name, kind, type: KIND[kind] || '', from: FROM[kind] || '', level: u ? u.tier || u.level || 0 : 0, later: homes.length ? Math.min(...wait) : later(name), into: homes.length ? first.concat(homes.filter((x) => !first.includes(x))).map((x) => x.skill) : kind === 'support' ? [] : hosted[name] ? [hosted[name]] : [] };
+    const g = { name, kind, type: KIND[kind] || '', from: FROM[kind] || '', cutAs: (u && u.cutAs) || '', level: u ? u.tier || u.level || 0 : 0, later: homes.length ? Math.min(...wait) : later(name), into: homes.length ? first.concat(homes.filter((x) => !first.includes(x))).map((x) => x.skill) : kind === 'support' ? [] : hosted[name] ? [hosted[name]] : [] };
     if (H && !g.later) {
       if (homes.length) {
         const spots = first.map((x) => ({ skill: x.skill, fit: fitIn(x.skill, name) || { state: 'yes' } })), no = spots.filter((x) => x.fit.state === 'no'), lack = no.find((x) => x.fit.key), via = no.find((x) => x.fit.via);
@@ -744,7 +754,7 @@ function stepsOf(o) {
   if (J.anoint) add(62, 'Anointment', J.anoint.names.join(', '), { note: J.anoint.known ? line('Anoint the amulet', J.anoint.now.length ? 'Now: ' + J.anoint.now.join(', ') : 'It has none') : 'Anoint the amulet. The worn amulet is not saved', sub: 'gear' });
   const G = gemsOf(o, idx), main = early ? ledger.mainSkill(b, ph) : '', own = main ? [main].concat(...((gemSpots(ph).get(main) || []).map((x) => x.sups))) : [], open1 = G.missing.filter((g) => !g.later), can = open1.filter((g) => g.state !== 'no'), held = open1.filter((g) => g.state === 'no'), sure = (g) => g.state !== 'maybe', mine = (g) => own.includes(g.name);
   const cut = can.find((g) => mine(g) && g.name === main) || can.find((g) => mine(g) && sure(g)) || can.find(mine) || can.find(sure) || can[0], into = cut ? cut.ready || cut.into || [] : [];
-  if (cut && !other.length) add(own.includes(cut.name) ? EARLY.main : 60, cut.type || 'Gem', 'Cut ' + cut.name + (into.length ? ' for ' + into[0] + (into.length > 1 ? ' and ' + (into.length - 1) + ' more' : '') : '') + ' (' + [(cut.type || '').toLowerCase(), cut.level && 'level ' + cut.level].filter(Boolean).join(', ') + ')', { note: line(cut.from + (cut.level ? ', level ' + cut.level + (cut.top > 0 && cut.top < ledger.maxGemLevel(p.level) ? ' to ' + cut.top : ' or higher') : ''), into.length && 'Put ' + (into.length > 1 ? 'one in each: ' : 'it in ') + into.join(', '), useText(cut)), sub: 'gems' });
+  if (cut && !other.length) add(own.includes(cut.name) ? EARLY.main : 60, cut.type || 'Gem', 'Cut ' + (cut.cutAs || cut.name) + (into.length ? ' for ' + into[0] + (into.length > 1 ? ' and ' + (into.length - 1) + ' more' : '') : '') + ' (' + [(cut.type || '').toLowerCase(), cut.level && 'level ' + cut.level].filter(Boolean).join(', ') + ')', { note: line(cut.from + (cut.level ? ', level ' + cut.level + (cut.top > 0 && cut.top < ledger.maxGemLevel(p.level) ? ' to ' + cut.top : ' or higher') : ''), into.length && 'Put ' + (into.length > 1 ? 'one in each: ' : 'it in ') + into.join(', '), cut.cutAs ? ((G.rows.find((r) => r.skill === cut.name) || {}).bind || {}).text : useText(cut)), sub: 'gems' });
   // A skill that has a gem of its own and sits in another gem too needs two gems.
   const twin = other.length ? null : G.rows.filter((r) => r.have || G.special.includes(r.skill) && !(r.fit && r.fit.state === 'no')).flatMap((r) => r.holds.filter((h) => h.second && !h.have && !h.later && !(h.fit && h.fit.state === 'no') && G.rows.some((x) => x.skill === h.name && x.have)).map((h) => ({ r, h })))[0];
   if (twin) add(cut ? 59 : 60, 'Skill gem', 'Cut a second ' + twin.h.name + ' for ' + twin.r.skill + ' (skill gem, level ' + (twin.h.cut || 1) + ')', { note: 'Uncut Skill Gem, level ' + (twin.h.cut || 1) + ' or higher. The first one keeps its own supports', sub: 'gems' });

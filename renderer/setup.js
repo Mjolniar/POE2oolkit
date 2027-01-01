@@ -5,7 +5,7 @@
   const AUTO = 'auto'; // the value of a start level that was emptied. It is no number, so the level comes from the guide again
   const WAIT = 700; // ms from the last key in a level field to the next preview
   const LEVEL_TEXT = 'A start level is a whole number from 1 to 100.';
-  const byId = (id) => document.getElementById(id), note = byId('note'), save = byId('save');
+  const byId = (id) => document.getElementById(id), note = byId('note'), save = byId('save'), none = byId('none');
   const cards = []; // one for each player: { no, box, part(class), levels, asked, timer }. levels: { stage key: level or AUTO }. asked: number of the last preview
   let count = 1;
 
@@ -23,7 +23,10 @@
     byId('two').setAttribute('aria-pressed', String(n === 2));
     cards.forEach((card) => { card.box.hidden = card.no > n; });
     tell(note, '');
+    offerNone();
   }
+  // The button stands there while a player who is shown has no link.
+  function offerNone() { none.hidden = !cards.slice(0, count).some((card) => !linesOf(card).length); }
 
   // ---------- one player ----------
   function addCard(no, stored, name) {
@@ -38,12 +41,13 @@
     card.part('name').value = name || '';
     card.part('links').addEventListener('input', () => { // the stages on screen are those of other links
       stop(card);
+      offerNone();
       card.part('build').hidden = true;
       tell(card.part('state'), linesOf(card).length ? 'Load build shows the stages.' : '');
     });
     card.part('load').addEventListener('click', () => preview(card));
     box.querySelector('tbody').addEventListener('input', (e) => typed(card, e.target));
-    if (stored.preset && !linesOf(card).length) tell(card.part('state'), 'A ready-made guide is loaded. It stays without a link here.');
+    if (stored.preset && !linesOf(card).length) tell(card.part('state'), stored.preset === 'none' ? 'No build is in use. It stays so without a link here.' : 'A ready-made guide is loaded. It stays without a link here.');
     byId('players').append(box);
     cards.push(card);
   }
@@ -97,14 +101,14 @@
   }
 
   // ---------- save ----------
-  async function saveAll() {
+  async function saveAll(noBuild) {
     const wrong = cards.slice(0, count).map(wrongField).find(Boolean);
     if (wrong) { tell(note, LEVEL_TEXT, true); wrong.focus(); return; }
     cards.forEach((card) => clearTimeout(card.timer));
-    save.disabled = true;
-    tell(note, 'Loading the build...');
-    const r = await answer(() => window.overlay.setupSave({ setup: { count, players: cards.map((card) => ({ urls: linesOf(card), levels: card.levels })) }, charNames: cards.map((card) => card.part('name').value.trim()) }));
-    save.disabled = false;
+    save.disabled = none.disabled = true;
+    tell(note, noBuild ? 'Starting...' : 'Loading the build...');
+    const r = await answer(() => window.overlay.setupSave({ setup: { count, players: cards.map((card) => ({ urls: linesOf(card), levels: card.levels })) }, charNames: cards.map((card) => card.part('name').value.trim()), noBuild }));
+    save.disabled = none.disabled = false;
     tell(note, r.error || (r.ok ? 'Saved.' : 'The setup could not be saved.'), !r.ok);
   }
 
@@ -114,7 +118,8 @@
     showCount(setup.count === 2 ? 2 : 1);
     byId('one').addEventListener('click', () => showCount(1));
     byId('two').addEventListener('click', () => showCount(2));
-    save.addEventListener('click', saveAll);
+    save.addEventListener('click', () => saveAll(false));
+    none.addEventListener('click', () => saveAll(true));
     save.disabled = false;
     if (r.error) tell(note, r.error, true);
     const empty = cards.slice(0, count).find((card) => !linesOf(card).length);
