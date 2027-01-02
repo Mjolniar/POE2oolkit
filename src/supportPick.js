@@ -21,7 +21,7 @@ function kindOf(skill) {
   return !k ? '' : k.kind === 'minion' ? 'minion' : (k.tags || []).includes('Persistent') ? 'persistent' : k.kind || '';
 }
 // The highest tier of a support that is found at this level, or ''.
-const usable = (name, level) => { const s = gemData.supportOf(name); return !!s && !['lineage', 'old', 'disabled'].includes(s.source) && (TIER_FROM[s.tier || 1] || 1) <= level; };
+const usable = (name, level) => { const s = gemData.supportOf(name); return !!s && s.source === 'cut' && (TIER_FROM[s.tier || 1] || 1) <= level; };
 function tierAt(name, level) {
   if (usable(name, level)) return gemData.supportOf(name).name;
   const base = baseOf(name), all = TIERS.map((t) => base + t).filter((n) => n !== name && gemData.nameOf(n, 'support') === n && usable(n, level)).sort((a, b) => (gemData.supportOf(b).tier || 1) - (gemData.supportOf(a).tier || 1));

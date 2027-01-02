@@ -1,0 +1,392 @@
+{
+ "note": "Where a gem comes from that no uncut gem gives, and the present gem for a support that cannot be obtained. src/gemSource.js reads it.",
+ "read": "2027-01-01",
+ "sources": [
+  "poe2db.tw/us: Lineage_Supports, Support_Gems, Version_1.0.0, Version_1.0.1 and the gem pages",
+  "rankedboost.com: lineage-support-gems, runeshape-combinations (Patch 1.0)",
+  "allthings.how: path-of-exile-2-lineage-support-gems"
+ ],
+ "form": {
+  "lineage": "drop: boss and place, empty for any monster in maps. unsure: one of the two sites names no place",
+  "runes": "[lowest area level, runes of the Verisium Remnant in order]",
+  "level": "character level a Lineage support needs, levels: the ones with another level",
+  "now": "support that cannot be obtained -> present support with the same effect. Without an entry the highest tier of the same name counts"
+ },
+ "level": 65,
+ "levels": {
+  "Kurgal's Leash": 25,
+  "Kulemak's Dominion": 25,
+  "Innocence's Ambition": 1,
+  "Zarokh's Revolt": 1
+ },
+ "lineage": {
+  "Ahn's Citadel": {
+   "drop": ""
+  },
+  "Ailith's Chimes": {
+   "drop": "Avelyne, the Withered Rose and Varloch, the Ashen Lord (Derelict Mansion)"
+  },
+  "Amanamu's Tithe": {
+   "drop": "Large Abyssal Troves (Abyssal Depths)"
+  },
+  "Arakaali's Lust": {
+   "drop": ""
+  },
+  "Arbiter's Ignition": {
+   "drop": "The Arbiter of Ash (Burning Monolith)"
+  },
+  "Arbiter's Reach": {
+   "drop": "The Arbiter of Divinity (Origin Tower)"
+  },
+  "Arjun's Medal": {
+   "drop": ""
+  },
+  "Atalui's Bloodletting": {
+   "drop": "Ytzara, Blood Oracle and Maztli, Flesh-Shaper (Sealed Vault)"
+  },
+  "Atziri's Allure": {
+   "drop": "Ytzara, Blood Oracle and Maztli, Flesh-Shaper (Sealed Vault)"
+  },
+  "Atziri's Communion": {
+   "drop": "Atziri, the Red Queen (Atziri's Temple)"
+  },
+  "Atziri's Impatience": {
+   "drop": "Atziri, the Red Queen (Atziri's Temple)"
+  },
+  "Bhatair's Vengeance": {
+   "drop": ""
+  },
+  "Breachlord's Amalgam": {
+   "drop": "It That Was Esh and It That Was Tul (Hive Colony)",
+   "unsure": 1
+  },
+  "Breachlord's Rift": {
+   "drop": "It That Was Esh and It That Was Tul (Hive Colony)",
+   "unsure": 1
+  },
+  "Cirel's Cultivation": {
+   "drop": "",
+   "unsure": 1
+  },
+  "Daresso's Passion": {
+   "drop": ""
+  },
+  "Darktongue's Reproach": {
+   "drop": "Eldra, Warlord of Rathmire (Rathmire Castle)",
+   "unsure": 1
+  },
+  "Dialla's Desire": {
+   "drop": ""
+  },
+  "Doedre's Undoing": {
+   "drop": ""
+  },
+  "Dominus' Grasp": {
+   "drop": ""
+  },
+  "Einhar's Beastrite": {
+   "drop": "Avelyne, the Withered Rose and Varloch, the Ashen Lord (Derelict Mansion)"
+  },
+  "Eonyr's Thunder": {
+   "drop": ""
+  },
+  "Esh's Prowess": {
+   "drop": "It That Was Esh and It That Was Tul (Hive Colony)"
+  },
+  "Esh's Radiance": {
+   "drop": "Xesht, We That Are One (Twisted Domain)"
+  },
+  "Garukhan's Resolve": {
+   "drop": "Zahmir, the Blade Sovereign (Sacred Reservoir)"
+  },
+  "Greatwolf's Bane": {
+   "drop": "Sevira, Sovereign of Silas (Sanguar Sanctuary)",
+   "unsure": 1
+  },
+  "Guatelitzi's Ablation": {
+   "drop": "the Lineage Gems Vault of Atziri's Temple"
+  },
+  "Hayoxi's Fulmination": {
+   "drop": "the Lineage Gems Vault of Atziri's Temple"
+  },
+  "Helbrym's Hide": {
+   "drop": ""
+  },
+  "Her Declaration": {
+   "drop": "The Arbiter of Divinity (Origin Tower)"
+  },
+  "Hyrri's Draw": {
+   "drop": "Laukoto, Warlord of Morukoa (Morukoa Castle)",
+   "unsure": 1
+  },
+  "Innocence's Ambition": {
+   "drop": "",
+   "unsure": 1
+  },
+  "Ixchel's Torment": {
+   "drop": "The Trialmaster (Trial of Chaos)"
+  },
+  "Kalisa's Crescendo": {
+   "drop": ""
+  },
+  "Kaom's Madness": {
+   "drop": "Manoki, the Chosen (The Jade Isles)"
+  },
+  "Khatal's Rejuvenation": {
+   "drop": "Zahmir, the Blade Sovereign (Sacred Reservoir)"
+  },
+  "Kulemak's Dominion": {
+   "drop": "Large Abyssal Troves (Abyssal Depths)"
+  },
+  "Kurgal's Leash": {
+   "drop": "Large Abyssal Troves (Abyssal Depths)"
+  },
+  "Lundara's Gale": {
+   "drop": "Rithva, Warlord of Lazarin (Lazarin Castle)",
+   "unsure": 1
+  },
+  "Medved's Felling": {
+   "drop": "Vorana, Last to Fall (Expedition Logbook)",
+   "unsure": 1
+  },
+  "Meginord's Pride": {
+   "drop": "Atziri, the Red Queen (Atziri's Temple)",
+   "unsure": 1
+  },
+  "Morgana's Tempest": {
+   "drop": ""
+  },
+  "Mórrigan's Insight": {
+   "drop": "The Bodach (Ritual, Rite of the Nameless)"
+  },
+  "Ngamahu's Fire": {
+   "drop": "Laukoto, Warlord of Morukoa (Morukoa Castle)",
+   "unsure": 1
+  },
+  "Oisín's Oath": {
+   "drop": ""
+  },
+  "Olroth's Conviction": {
+   "drop": "The Aberration (Ruins of Kingsmarch)"
+  },
+  "Olroth's Hubris": {
+   "drop": "The Aberration (Ruins of Kingsmarch)"
+  },
+  "Paquate's Pact": {
+   "drop": "Ytzara, Blood Oracle and Maztli, Flesh-Shaper (Sealed Vault)"
+  },
+  "Prototype Seventeen": {
+   "drop": "The Arbiter of Divinity (Origin Tower)"
+  },
+  "Rakiata's Flow": {
+   "drop": "Manoki, the Chosen (The Jade Isles)"
+  },
+  "Ratha's Assault": {
+   "drop": ""
+  },
+  "Rigwald's Ferocity": {
+   "drop": "Avelyne, the Withered Rose and Varloch, the Ashen Lord (Derelict Mansion)"
+  },
+  "Romira's Requital": {
+   "drop": ""
+  },
+  "Seraph's Heart": {
+   "drop": "The Arbiter of Divinity (Origin Tower)"
+  },
+  "Sevira's Devotion": {
+   "drop": "Sevira, Sovereign of Silas (Sanguar Sanctuary)"
+  },
+  "Sevira's Malice": {
+   "drop": "Sevira, Sovereign of Silas (Sanguar Sanctuary)"
+  },
+  "Silas' Hunger": {
+   "drop": "Sevira, Sovereign of Silas (Sanguar Sanctuary)",
+   "unsure": 1
+  },
+  "Sin's Lament": {
+   "drop": "",
+   "unsure": 1
+  },
+  "Sione's Temper": {
+   "drop": ""
+  },
+  "Solerai's Spite": {
+   "drop": "Rithva, Warlord of Lazarin (Lazarin Castle)",
+   "unsure": 1
+  },
+  "Styrn's Ferocity": {
+   "drop": "Styrn, Fallen Knight of Aldur (Tomb of the Fallen Knight)"
+  },
+  "Styrn's Mountain": {
+   "drop": "Styrn, Fallen Knight of Aldur (Tomb of the Fallen Knight)"
+  },
+  "Tacati's Ire": {
+   "drop": "Ytzara, Blood Oracle and Maztli, Flesh-Shaper (Sealed Vault)"
+  },
+  "Tangmazu's Thurible": {
+   "drop": "The Raven Trickster (Withered Willow, Delirium)"
+  },
+  "Tasalio's Rhythm": {
+   "drop": "Manoki, the Chosen (The Jade Isles)"
+  },
+  "Tawhoa's Tending": {
+   "drop": "Manoki, the Chosen (The Jade Isles)"
+  },
+  "Tecrod's Revenge": {
+   "drop": "the Vessel of Kulemak (Well of Souls)"
+  },
+  "Trickster's Shard": {
+   "drop": "The Raven Trickster (Withered Willow, Delirium)"
+  },
+  "Tul's Avalanche": {
+   "drop": "It That Was Esh and It That Was Tul (Hive Colony)"
+  },
+  "Tul's Stillness": {
+   "drop": "Xesht, We That Are One (Twisted Domain)"
+  },
+  "Uhtred's Augury": {
+   "drop": "Olroth, Origin of the Fall (Expedition Logbook)"
+  },
+  "Uhtred's Constellation": {
+   "drop": "Uhtred, the Stardrinker (Expedition Logbook)"
+  },
+  "Uhtred's Exodus": {
+   "drop": "Olroth, Origin of the Fall (Expedition Logbook)"
+  },
+  "Uhtred's Omen": {
+   "drop": "Olroth, Origin of the Fall (Expedition Logbook)"
+  },
+  "Uhtred's Rite": {
+   "drop": "Uhtred, the Stardrinker (Expedition Logbook)"
+  },
+  "Uruk's Smelting": {
+   "drop": ""
+  },
+  "Uul-Netol's Embrace": {
+   "drop": "Xesht, We That Are One (Twisted Domain)"
+  },
+  "Varashta's Blessing": {
+   "drop": "Zahmir, the Blade Sovereign (Sacred Reservoir) or Zarokh, the Temporal (Trial of the Sekhemas)"
+  },
+  "Vilenta's Propulsion": {
+   "drop": ""
+  },
+  "Viridi's Lead": {
+   "drop": "Eldra, Warlord of Rathmire (Rathmire Castle)",
+   "unsure": 1
+  },
+  "Vorana's Siege": {
+   "drop": "Medved, the Fallen Seer (Expedition Logbook)"
+  },
+  "Vruun's Aftermath": {
+   "drop": "Vruun, Marshal of Xesht (Breaches in maps)"
+  },
+  "Vruun's Inevitability": {
+   "drop": "Vruun, Marshal of Xesht (Breaches in maps)",
+   "unsure": 1
+  },
+  "Xibaqua's Rending": {
+   "drop": "Ytzara, Blood Oracle and Maztli, Flesh-Shaper (Sealed Vault)"
+  },
+  "Xoph's Pyre": {
+   "drop": "Xesht, We That Are One (Twisted Domain)"
+  },
+  "Zarokh's Refrain": {
+   "drop": "Zahmir, the Blade Sovereign (Sacred Reservoir) or Zarokh, the Temporal (Trial of the Sekhemas)"
+  },
+  "Zarokh's Revolt": {
+   "drop": "Zarokh, the Temporal (Trial of the Sekhemas)"
+  },
+  "Zerphi's Infamy": {
+   "drop": "Atziri, the Red Queen (Atziri's Temple)"
+  }
+ },
+ "runes": {
+  "Concussive Runes": [
+   13,
+   "Cyclonic, Prismatic, Moon"
+  ],
+  "Fist Of Kalguur": [
+   33,
+   "Bloodletting, Sky, Rage"
+  ],
+  "Healing Runes": [
+   44,
+   "Electrocuting, Prismatic, Protective, Ward"
+  ],
+  "Runeforged Blades": [
+   23,
+   "Volcanic, Electrocuting, Ward"
+  ],
+  "Runic Extraction": [
+   33,
+   "Rebirth, Sky, Cyclonic"
+  ],
+  "Runic Infusion": [
+   33,
+   "Electrocuting, Sky, Tempest"
+  ],
+  "Scouring Flame": [
+   23,
+   "Volcanic, Fire, Ward"
+  ],
+  "Repulsion": [
+   13,
+   "Cyclonic, Earth, Protective"
+  ],
+  "Explosive Transmutation": [
+   33,
+   "Cold, Sky, Fire"
+  ],
+  "Remnants of Kalguur": [
+   15,
+   "Sky, Tidal, Ward"
+  ],
+  "Voltaic Barrier": [
+   33,
+   "Ward, Sky, Lightning"
+  ],
+  "Animus Exchange": [
+   44,
+   "Cyclonic, Prismatic, Electrocuting, Ward"
+  ],
+  "Powered by Verisium": [
+   15,
+   "Arcane, Earth, Ward"
+  ],
+  "Triskelion Cascade": [
+   44,
+   "Cold, Celestial, Stone, Ward"
+  ],
+  "Frostflame Nova": [
+   13,
+   "Cyclonic, Cold, Fire"
+  ],
+  "Leylines": [
+   44,
+   "Lightning, Celestial, Rebirth, Ward"
+  ],
+  "Rain of Blades": [
+   15,
+   "Arcane, Sky, Tempest"
+  ],
+  "Verisium Manifestations": [
+   12,
+   "Rebirth, Rage, Ward"
+  ],
+  "Fragments Of The Past": [
+   13,
+   "Cyclonic, Tidal, Lightning"
+  ]
+ },
+ "now": {
+  "Armour Break": "Break Endurance",
+  "Armour Break II": "Break Endurance",
+  "Armour Break III": "Break Endurance",
+  "Brutus' Brain": "Meat Shield II",
+  "Frantic Rapid Attacks": "Rapid Attacks II",
+  "Ballistics": "Projectile Acceleration",
+  "Fire Penetration II": "Elemental Penetration",
+  "Remnant Potency III": "Remnant Resonance"
+ }
+}

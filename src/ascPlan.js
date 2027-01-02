@@ -77,7 +77,9 @@ function hasSkill(o, skill) {
 
 // { name, used, most, taken: [step], steps: [step], off: [{ id, name }], order: [ids], next, from, tracked }
 //   step    { ids, id, name, small: [names], cost, points: [first, last], lines, skills, choose: the skill to pick, trial: { level, text }, stage, level }   level: the character level the step is for
-//           or { refund: [names], ids, stage, level }: a later stage of the guide has other points
+//           or { refund: [names], ids, cost, stage, level }: a later stage of the guide has other points
+//           until: the level at which a later stage refunds the step (also on a taken notable)
+//   temporary  the refunds of the plan: [{ names, points, level, stage }]
 //   off     taken nodes that no stage from here on has
 //   from    the stage the first open step comes from, when it is a later one than the shown stage
 function planOf(o, at) {
@@ -121,18 +123,21 @@ function planOf(o, at) {
     const own = sets.get(ph), mine = skillNodes(ph), full = own.size ? own : ((ahead.find((x) => x.i > i && sets.get(x.ph).size) || {}).ph && sets.get(ahead.find((x) => x.i > i && sets.get(x.ph).size).ph)) || new Set(), source = own.size ? ph : (ahead.find((x) => x.i > i && sets.get(x.ph).size) || {}).ph;
     if (own.size && i > at) {
       const drop = [...have].filter((n) => A.cost(n) && !own.has(n) && ![...own].some((g) => (wayTo(A, new Set(start), g, own) || []).includes(n)));
-      if (drop.length) { steps.push({ refund: drop.map(A.name), ids: drop, stage: ph.name, level: ph.min }); for (const n of drop) have.delete(n); points -= sum(drop); }
+      if (drop.length) { steps.push({ refund: drop.map(A.name), ids: drop, cost: sum(drop), stage: ph.name, level: ph.min }); for (const n of drop) have.delete(n); points -= sum(drop); }
     }
     const rank = orderOf(source), far = (n) => (wayTo(A, have, n, full) || { length: 99 }).length, big = (n) => (A.kind(n) === 1 ? 0 : 1);
     const rest = [...full].filter((n) => !have.has(n)).sort((x, y) => mine.includes(y) - mine.includes(x) || big(x) - big(y) || rank(x) - rank(y) || far(x) - far(y));
     const most = i === stages.length - 1 ? MOST : capAt(Math.min(100, ph.max || 100)); // a stage before the trial has no points yet
     take([...new Set((own.size ? [] : mine).concat(rest))], new Set([...full, ...(own.size ? [] : mine)]), ph, Math.max(most, 0));
   }
+  // The points a later stage refunds: each step and each taken notable gets the level of the refund.
+  const short = steps.filter((s) => s.refund), until = (ids) => (short.find((s) => ids.some((n) => s.ids.includes(n))) || {}).level || 0;
+  for (const s of steps) if (!s.refund) { const lv = until(s.ids); if (lv) s.until = lv; }
   const open = steps.filter((s) => !s.refund), next = open[0] || null, now = stages[at];
   const done = [...taken].filter((n) => A.cost(n) || A.kind(n) === 1), big = done.filter((n) => A.kind(n) === 1);
   return {
-    name: b.ascendancy, used: sum(taken), most: MOST, taken: big.map((id) => ({ id, name: A.name(id), ...gives(id) })), small: done.filter((n) => A.kind(n) !== 1).map(A.name), takenIds: [...taken],
-    steps, off: off.map((id) => ({ id, name: A.name(id) })), order, next, from: next && next.stage !== now.name ? next.stage : '', tracked: !!(p.ascIds || []).length
+    name: b.ascendancy, used: sum(taken), most: MOST, taken: big.map((id) => ({ id, name: A.name(id), ...(until([id]) ? { until: until([id]) } : null), ...gives(id) })), small: done.filter((n) => A.kind(n) !== 1).map(A.name), takenIds: [...taken],
+    temporary: short.map((s) => ({ names: s.refund, points: s.cost, level: s.level, stage: s.stage })), steps, off: off.map((id) => ({ id, name: A.name(id) })), order, next, from: next && next.stage !== now.name ? next.stage : '', tracked: !!(p.ascIds || []).length
   };
 }
 

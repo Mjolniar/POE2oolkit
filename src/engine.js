@@ -10,6 +10,7 @@
 // Pure functions. The item text is the one the game puts on the clipboard with Ctrl+C.
 const itemText = require('./itemText');
 const gemData = require('./gemData');
+const gemSource = require('./gemSource');
 const { stripRanges, headerInfo, WEAPON_CLASS } = itemText;
 
 // ---------- places ----------
@@ -236,6 +237,7 @@ function levelOfTier(gems, tier) {
 // A skill gem comes from an Uncut Spirit Gem when the list of them has it (gemData.SPIRIT_GEMS). The skill alone does not tell: a skeleton reserves Spirit and comes from an Uncut Skill Gem.
 function gemFacts(gems, name) {
   const u = factsOf(gems, name), skill = u && !u.support && (gemData.nameOf(uniqueName(name), 'skill') || uniqueName(name)), cut = skill && !u.special ? gemData.cutName(skill) : '';
+  if (u && u.support && u.special) u.level = gemSource.levelOf(uniqueName(name)); // a Lineage support needs a character level
   return !skill ? u : Object.assign(u, { spirit: gemData.SPIRIT_GEMS.has(skill) }, cut ? { cutAs: cut } : null);
 }
 function factsOf(gems, name) {

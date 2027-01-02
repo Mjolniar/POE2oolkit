@@ -12,6 +12,7 @@
 //   squireGear(build)     { classes, bases }: item classes and base names of the gear of the Squire in every stage, for the loot filter
 const stageGear = require('./stageGear');
 const gemData = require('./gemData');
+const gemSource = require('./gemSource');
 const list = (v) => (Array.isArray(v) ? v : []);
 
 // ---------- passives ----------
@@ -190,14 +191,21 @@ function dropShieldSkills(build) {
   }
   return build;
 }
-// Takes the supports out of the stages that the game no longer gives (source old or disabled in data/supports.json). ph.gone: [[skill, support]], for the note on the Gems page.
+// Takes the supports out of the stages that nobody can obtain (gemSource.isGone). The present support with the same effect takes the socket when it works there.
+// ph.gone: [[skill, support, present support or '']], for the note on the Gems page.
 function dropGoneSupports(build) {
-  const isGone = (name) => ['old', 'disabled'].includes((gemData.supportOf(name) || {}).source);
   for (const ph of build.phases || []) {
-    const gone = (ph.gems || []).flatMap(([skill, sups]) => (sups || []).filter(isGone).map((name) => [skill, name]));
-    if (!gone.length) continue;
-    ph.gone = (ph.gone || []).concat(gone);
-    ph.gems = ph.gems.map(([skill, sups, ...rest]) => [skill, (sups || []).filter((name) => !isGone(name)), ...rest]);
+    const gone = [];
+    const gems = (ph.gems || []).map(([skill, sups, ...rest]) => {
+      const list = (sups || []).slice();
+      for (const name of (sups || []).filter(gemSource.isGone)) {
+        const at = list.indexOf(name), now = gemSource.insteadOf(name, skill, list.filter((x) => !gemSource.isGone(x)));
+        list.splice(at, 1, ...(now ? [now] : []));
+        gone.push([skill, name, now]);
+      }
+      return [skill, list, ...rest];
+    });
+    if (gone.length) Object.assign(ph, { gone: (ph.gone || []).concat(gone), gems });
   }
   return build;
 }

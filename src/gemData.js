@@ -58,7 +58,7 @@ const cutName = (name) => { const b = boundOf(name), skill = b ? b.gem : INDEX.s
 function nameOf(name, kind) {
   if (kind) {
     if (has(TABLE[kind](), name)) return name;
-    const hit = INDEX[kind]().get(fold(name)); if (hit) return hit;
+    const hit = INDEX[kind]().get(fold(name)) || (kind === 'support' && INDEX.support().get(fold(name + ' I'))); if (hit) return hit; // "Durability" is the first tier, "Durability I"
     const b = kind === 'skill' && boundOf(name); return b ? b.gem : null;
   }
   // Without a kind: a present name counts before an old one.
@@ -148,6 +148,8 @@ function holderOf(name) {
 // ---- supports ----
 const readSupport = memo((name) => { const s = file('supports').supports[name]; return Object.assign({ cost: 1, source: 'cut', effect: {}, cond: [], self: [], gain: [], convert: [], flags: [], family: [], needsRpn: [], excludes: [], adds: [], addsMinion: [], open: 0 }, s, { attr: s.attr || null, name, effect: GEMS.effects[name] || {} }); });
 function supportOf(name) { const n = nameOf(name, 'support'); return n && readSupport(n); }
+// The names of the supports that share a family with the given ones.
+const supportsOfFamily = (family) => Object.entries(file('supports').supports).filter(([, s]) => (s.family || []).some((f) => family.includes(f))).map(([n]) => n);
 // Effects on the character from the supports of all gems: [{ name, self, gain, exposure }] of damageModel.damageOf(). gems: [[skill, [supports]]]. main: the gem of the main skill, the
 // name of an effect from another gem says which one. The same effect from two gems counts once, with the higher tier.
 function helpersOf(gems, main) {
@@ -304,4 +306,4 @@ function attrOf(name, as) {
   return most > 0 ? ATTRS[r.indexOf(most)] : '';
 }
 
-module.exports = { attrOf, GEMS, SPIRIT_GEMS, cutName, fold, at, nameOf, boundOf, skillOf, rowsOf, setNo, holderOf, attackOf, partAt, supportOf, helpersOf, keyName, fits, rpnText, reserveOf, spiritOf, spiritEntry, qualityReserve, buffsOf, minionsOf, minionOf, monstersOf, minionLine };
+module.exports = { attrOf, GEMS, SPIRIT_GEMS, cutName, fold, at, nameOf, boundOf, skillOf, rowsOf, setNo, holderOf, attackOf, partAt, supportOf, supportsOfFamily, helpersOf, keyName, fits, rpnText, reserveOf, spiritOf, spiritEntry, qualityReserve, buffsOf, minionsOf, minionOf, monstersOf, minionLine };

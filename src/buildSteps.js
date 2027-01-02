@@ -32,6 +32,7 @@ const ledger = require('./ledger');
 const canUse = require('./canUse');
 const ascPlan = require('./ascPlan');
 const supportPick = require('./supportPick');
+const gemSource = require('./gemSource');
 const { questRows, CAMPAIGN_LEVEL } = ledger;
 const routeCheck = require('./routeCheck');
 
@@ -330,6 +331,7 @@ function bindText(x, S, of) {
 //   capacity  { str, dex, int: { need, have } }: the support gems of each colour, and how many the attributes allow (5 points each). have null: not known
 //   into    the skills a gem to cut goes in
 //   aim     the gem level for the level of the character (canUse.levelAim), null for a skill with no gem or from a later level. Another stage: for its first level
+//   made    where a skill comes from that a Verisium Remnant makes, '' for every other one
 //   own     the gem in hand: { level, quality, from: 'copy' or 'typed', at }, or null. level and quality are null when not known
 //   holds   the skill gems that sit in this one: [{ name, attr, second, have, cut, later, fit }]. ideas: supports for sockets the stage leaves empty (src/supportPick.js)
 // fit, state, lacks: what the character can use now (src/canUse.js), in the current stage. A gem with state 'no' waits for an attribute or for Spirit.
@@ -371,7 +373,7 @@ function gemsOf(o, at) {
     const was = before.get(g.skill), u = info[g.skill];
     return Object.assign({
       skill: g.skill, set: String(g.set || '').replace(/^(?:set)?(?=\d)/, 'Set '), tag: g.tag, isNew: !!prev && !was && !g.tag && !owned[g.skill], step: '', type: g.tag === 'opt' || either.has(g.skill) || open.has(g.skill),
-      level: u && u.level > 1 ? u.level : 0, locked: !!later(g.skill), own: inHand(g.skill), attr: gemData.attrOf(g.skill, 'skill'), have: !!owned[g.skill] || !!inHand(g.skill), other: ((p.socketsSeen || {})[g.skill] || {}).other || [], gone: (ph.gone || []).filter(([s]) => s === g.skill).map(([, name]) => name), cut: cutOf(g.skill), from: FROM[kindOf(u, 'skill')] || '', bind: bindOf(g.skill, u, ph),
+      level: u && u.level > 1 ? u.level : 0, locked: !!later(g.skill), own: inHand(g.skill), attr: gemData.attrOf(g.skill, 'skill'), have: !!owned[g.skill] || !!inHand(g.skill), other: ((p.socketsSeen || {})[g.skill] || {}).other || [], gone: (ph.gone || []).filter(([s]) => s === g.skill).map(([, name, now]) => ({ name, now: now || '', cut: now ? cutOf(now) : 0 })), cut: cutOf(g.skill), from: FROM[kindOf(u, 'skill')] || '', made: u && u.special && gemSource.placeOf(g.skill) ? gemSource.textOf(gemSource.placeOf(g.skill)) : '', bind: bindOf(g.skill, u, ph),
       supports: g.sups.map((name) => ({ name, isNew: !!was && !was.has(name) && !owned[name], later: laterIn(g, name), own: inHand(name), attr: gemData.attrOf(name, 'support'), have: guideParts.inSocket(p, g.skill, name), cut: cutOf(name) }))
         .concat(put.filter((x) => x.skill === g.skill && !g.sups.includes(x.puts.name)).map((x) => ({ name: x.puts.name, isNew: false, later: 0, own: inHand(x.puts.name), attr: gemData.attrOf(x.puts.name, 'support'), have: true, cut: cutOf(x.puts.name) })))
     }, g.inside ? { inside: g.inside } : {});
@@ -401,7 +403,7 @@ function gemsOf(o, at) {
   const canUseSecond = (x) => (H && !(info[x.skill] || {}).special ? canUse.skillCheck(H, { name: x.skill, level: x.cut || 1 }) : null);
   rows.forEach((r, i) => {
     r.ideas = ideas.get(i) || [];
-    r.holds = r.inside ? [] : rows.filter((x) => x.inside === r.skill && x !== r).map((x) => { const second = rows.some((y) => y.skill === x.skill && !y.inside); return { name: x.skill, attr: x.attr, second, have: second ? placed(r.skill, x.skill) : x.have, cut: x.cut, later: x.locked ? x.level : 0, fit: second && x.have ? canUseSecond(x) : x.fit || null }; });
+    r.holds = r.inside ? [] : rows.filter((x) => x.inside === r.skill && x !== r).map((x) => { const second = rows.some((y) => y.skill === x.skill && !y.inside); return { name: x.skill, attr: x.attr, second, have: second ? placed(r.skill, x.skill) : x.have, cut: x.cut, made: x.made, later: x.locked ? x.level : 0, fit: second && x.have ? canUseSecond(x) : x.fit || null }; });
   });
   // The state of a support gem in a skill of this stage.
   const fitIn = (skill, name) => { for (const r of rows) { const s = r.skill === skill && r.supports.find((x) => x.name === name); if (s && s.fit) return s.fit; } return null; };
@@ -433,10 +435,21 @@ function gemsOf(o, at) {
     capacity[k] = Object.assign({ need: rows.reduce((n, r) => n + r.supports.filter((x) => x.attr === k).length, 0), have: s ? (s.low === s.high ? s.low : null) : points[k] == null ? null : Math.floor(points[k] / 5) }, s && s.low !== s.high ? { low: s.low, high: s.high } : null);
   }
   return {
-    rows, notes, options, missing, capacity, special: groups.special.map((g) => g.name),
+    rows, notes, options, missing, capacity, special: groups.special.map((g) => g.name), buy: buyOf(gems, rows, groups.special, idx === stageOf(o) ? lv : Math.max(ph.min || 1, lv)),
     have: cut.length - missing.length, need: cut.length, got: cut.filter(done).map((g) => g.name),
     usable: missing.filter((g) => !g.later && g.state !== 'no').map((g) => g.name)
   };
+}
+// The gems of a stage that no uncut gem gives and that are not placed, supports and runic skills. into is empty for a skill with a box of its own: [{ name, into: [skills], later, place (gemSource.placeOf), until: { skill: support } }].
+// until: a support from an uncut gem for the same socket, for the time without the Lineage support. later: its character level, 0 when it is reached.
+function buyOf(gems, rows, special, level) {
+  return special.map((g) => {
+    const into = gems.filter((x) => x.sups.includes(g.name) && !rows.some((r) => r.skill === x.skill && r.supports.some((s) => s.name === g.name && s.have))), row = rows.find((r) => r.skill === g.name && r.made && !r.have), place = into.length || row ? gemSource.placeOf(g.name) : null;
+    if (!place) return null;
+    if (row && !into.length) return { name: g.name, into: row.inside ? [row.inside] : [], later: 0, place, until: {} };
+    const until = Object.fromEntries(into.map((x) => [x.skill, gemSource.standIn(g.name, x.skill, x.sups, level)]).filter(([, n]) => n));
+    return { name: g.name, into: into.map((x) => x.skill), later: place.level > level ? place.level : 0, place, until };
+  }).filter(Boolean);
 }
 // A skill that no uncut gem gives: { state, via } while the character does not have it, else null. An ascendancy skill waits for the notable that grants it.
 // The skill of an item is 'maybe' while no saved item has it: the saved gear can be older than the worn one.

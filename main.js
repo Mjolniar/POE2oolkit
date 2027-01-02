@@ -1415,6 +1415,12 @@ function loadStackTable() {
   stackTable = best || { asOf: '', items: {}, file: '' };
   return stackTable;
 }
+// The price of a Lineage support at the currency exchange: { text: '2.5 Ex' or '47.7 Div', day }, or null without one in the table.
+function gemPriceOf(name) {
+  const t = loadStackTable(), x = (t.items || {})[name], divine = ((t.items || {})['Divine Orb'] || {}).value, n = (v) => String(v >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
+  if (!x || x.category !== 'LineageSupportGems' || !(x.value > 0)) return null;
+  return { text: divine > 0 && x.value >= divine ? n(x.value / divine) + ' Div' : x.value < 0.1 ? 'under 0.1 Ex' : n(x.value) + ' Ex', day: String(t.at || t.asOf || '').slice(0, 10) };
+}
 async function refreshStacks(force) {
   const t = loadStackTable();
   const league = uiState().league;
@@ -2354,7 +2360,7 @@ const checkFilter = { find: '', day: '', cls: '', todo: '', all: false }; // the
 const KEYS_SET = ['visible', 'craft', 'trees', 'scan', 'lastSearch']; // keys the Settings page can change
 const gameKeys = require('./src/gameKeys').makeReader({ file: () => path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'poe2_production_Config.ini'), now: Date.now });
 const appSections = appState.sections({
-  gameKeys,
+  gameKeys, gemPrice: gemPriceOf,
   title: APP_TITLE, themes: THEMES, treeData: TREE_DATA, checks,
   who: whoShown, page: () => appPages.page(), own: (name) => appPages.own(name), ownOpen: (name) => appPages.open(name), closing: () => closeNote,
   builds: () => BUILDS, players: () => visibleCount(), beside: () => !!state.setup.beside, plays: () => Math.max(0, onePlays.now()), player: playerView, gear: gearView, slotSearch, nextPiece: nextView, needs: needsFor, flaskPlan: flasksView, res: resView, quests: questView, questsAll: questAll, zone: zoneView,

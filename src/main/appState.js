@@ -33,6 +33,7 @@ const { inEx } = require('../priceShow');
 const { money } = require('../sellPrice');
 const buildDemand = require('../buildDemand');
 const gemData = require('../gemData');
+const gemSource = require('../gemSource');
 const guideParts = require('../guideParts');
 const ascPlan = require('../ascPlan');
 const skillUse = require('../skillUse');
@@ -493,7 +494,7 @@ function sections(ctx) {
       // hint: the need without a typed figure
       typed: { need: p.attrNeed || {}, hint: Object.fromEntries(['str', 'dex', 'int'].map((k) => [k, attrs ? attrs[k].gems : (ph.attrs || {})[k] || 0])), extra: p.resExtra || {}, notes: ((o.gear || {}).summary || {}).typedNotes || [] },
       flaskPlan: o.flaskPlan ? Object.assign({}, o.flaskPlan, { guide: (o.flaskPlan.guide || {})[at] || [], rows: o.flaskPlan.rows.map((r) => Object.assign({}, r, placeInfo(p, r.slot))) }) : null,
-      gems: Object.assign(G, { next: steps.nextStage(o, at), pick: ctx.gemPick(i), scanKey: ctx.key('scan'), main: ledger.mainSkill(b, ph) || '', top: ledger.maxGemLevel(p.level), levels: gemLevels(G, p.level), minions: minionsOf(o, at, at === live, G), vendor: (b.vendor || []).map((x) => ({ label: x.label, text: x.text })) }),
+      gems: Object.assign(G, { buy: G.buy.map((x) => { const price = x.place.kind === 'lineage' ? ctx.gemPrice(x.name) : null; return Object.assign({}, x, { price: price ? price.text : '', text: gemSource.textOf(x.place, price), where: gemSource.whereOf(x.place), day: price ? price.day : '' }); }), next: steps.nextStage(o, at), pick: ctx.gemPick(i), scanKey: ctx.key('scan'), main: ledger.mainSkill(b, ph) || '', top: ledger.maxGemLevel(p.level), levels: gemLevels(G, p.level), minions: minionsOf(o, at, at === live, G), vendor: (b.vendor || []).map((x) => ({ label: x.label, text: x.text })) }),
       play: skillUse.playOf({ idx: at, rowsAt: (k) => (k === at ? G : steps.gemsOf(o, k)).rows, main: (k) => ledger.mainSkill(b, b.phases[k]) || '', keys: ctx.gameKeys(), saved: p.skillKeys }),
       tree: T ? {
         points: (route && route.points) || null, used: T.used, size: T.size, taken: T.taken, route: route ? { next: route.next, steps: route.steps, refund: route.refund, nodes: route.nodes || [] } : null,
