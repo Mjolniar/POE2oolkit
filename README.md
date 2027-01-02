@@ -10,7 +10,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 |---|---|
 | Price check | Ctrl+D on an item in the game shows an estimate, then a price from trade listings, with an amount to list at |
 | Currency exchange | Ctrl+D on an item in the currency exchange window shows its poe.ninja price |
-| Build | Reads a Mobalytics PoE 2 guide of any class from its link. Shows gear, gems, skill keys, passives, quests and the next steps for the level of the character |
+| Build | Reads a Mobalytics PoE 2 guide of any class from its link. Shows gear, gems, skill keys, passives, quests and the next steps for the level of the character. Minion builds: the number of each minion and the Spirit of the stage |
 | Gear | Compares copied items with the worn ones: damage, life, resistances, requirements. **Find next piece of gear** opens one trade search for the next slot, up to a highest price |
 | Atlas | Atlas trees, Genesis Tree, atlas masters and temple rooms, with routes |
 | Loot filter | Writes a filter for the build and one for maps, on top of NeverSink's filter |

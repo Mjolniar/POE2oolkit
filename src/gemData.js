@@ -232,6 +232,8 @@ function spiritOf(name, o) {
   const r = costOf(name, o || {}), e = file('spirit').skills[nameOf(name, 'skill')];
   return e && e.spirit.bothWeaponSets ? Object.assign(r, { bothSets: true }) : r;
 }
+// How the Spirit of a skill counts: the entry of data/spirit.json, null for a skill that reserves none.
+const spiritEntry = (name) => { const e = file('spirit').skills[name]; return (e && e.spirit) || null; };
 function costOf(name, o) {
   const P = file('spirit'), first = nameOf(name, 'skill'), n = first && (file('skills').skills[first].binds || first), e = n && P.skills[n];
   if (!n) return { amount: null, why: name + ' is not in the skill data' };
@@ -302,4 +304,4 @@ function attrOf(name, as) {
   return most > 0 ? ATTRS[r.indexOf(most)] : '';
 }
 
-module.exports = { attrOf, GEMS, SPIRIT_GEMS, cutName, fold, at, nameOf, boundOf, skillOf, rowsOf, setNo, holderOf, attackOf, partAt, supportOf, helpersOf, keyName, fits, rpnText, reserveOf, spiritOf, qualityReserve, buffsOf, minionsOf, minionOf, monstersOf, minionLine };
+module.exports = { attrOf, GEMS, SPIRIT_GEMS, cutName, fold, at, nameOf, boundOf, skillOf, rowsOf, setNo, holderOf, attackOf, partAt, supportOf, helpersOf, keyName, fits, rpnText, reserveOf, spiritOf, spiritEntry, qualityReserve, buffsOf, minionsOf, minionOf, monstersOf, minionLine };

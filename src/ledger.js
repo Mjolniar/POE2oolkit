@@ -408,7 +408,7 @@ function stageLevels(levels, copies, gems, hosted) {
 // A skill in another gem reserves nothing of its own. Blasphemy and Enduring Legacy reserve for each skill in them.
 // gems: [[skill, [supports], weapon set]]. A skill with a weapon set is on in that set only: the higher sum of the two sets counts.
 // o: { levels: { name: gem level }, level (character), counts: { name: number of minions }, typed by the player, used: the number of the main minion that the damage figure counts, profile, maximum: the total Spirit, for costs in percent,
-//   sum: (key) => value of a stat of the character, hosted: the table of the stage, quality: { name: gem quality } }. A gem with no known level counts at the highest
+//   sum: (key) => value of a stat of the character, hosted: the table of the stage, quality: { name: gem quality }, bound: phase.bound, the monster a build file names for a bound gem }. A gem with no known level counts at the highest
 //   one the character can use.
 // Result: { amount, life: percent of Life reserved, rows: [{ name, amount, each, count, percent, life, low, high, why, set }], open: [skills with no
 //   known cost], each: [minions that count once], further: [{ gem, each: Spirit for one more, count: the number in the sum, typed,
@@ -430,8 +430,8 @@ function spiritNeed(gems, o) {
   for (const { skill: s, sups: sup, set, host, held } of gemData.rowsOf({ gems, hosted: x.hosted })) {
     if (host) continue;
     const name = skillName(s), k = name ? gemData.skillOf(name) : null, tags = tagsOf(k), minions = !!(GEMS.spiritByLevel[s] || GEMS.spiritByLevel[name]);
-    const main = P.kind === 'minion' && [P.skill, P.minion].some((n) => n && (n === s || skillName(n) === name)), typed = (x.counts || {})[s], count = typed || (main && x.used) || undefined, bound = !!gemData.boundOf(s) || !!(k && k.binds);
-    const c = gemData.spiritOf(s, { level: levels[s] || levels[name] || maxGemLevel(x.level || 100), supports: sup, sockets: Math.max(1, held.length), count: minions ? count || 1 : count, efficiency: efficiencyOf(tags, sum, gemData.qualityReserve(name, (x.quality || {})[s])), maximum: x.maximum, monster: (main && bound && P.minion) || undefined });
+    const main = P.kind === 'minion' && [P.skill, P.minion].some((n) => n && (n === s || skillName(n) === name)), typed = (x.counts || {})[s], count = typed || (main && x.used) || undefined, bound = !!gemData.boundOf(s) || !!(k && k.binds), own = (bound && (x.bound || []).find((b) => b.skill === name)) || null, set1 = own && !x.monster ? { monster: own.monster, row: own.row } : null;
+    const c = gemData.spiritOf(s, { level: levels[s] || levels[name] || maxGemLevel(x.level || 100), supports: sup, sockets: Math.max(1, held.length), count: minions ? count || 1 : count, efficiency: efficiencyOf(tags, sum, gemData.qualityReserve(name, (x.quality || {})[s])), maximum: x.maximum, monster: (main && bound && (x.monster || P.minion)) || undefined, ...set1 });
     // A name that is no skill of the data: a support or a text of the guide. It is not known when nothing else has it.
     if (!name) { if (!TAGS[s] || (!TAGS[s].support && (TAGS[s].tags || []).includes('persistent'))) { say(out.open, s); out.rows.push({ name: s, amount: null, why: c.why }); } continue; }
     const amount = c.amount != null ? c.amount : c.low || 0, at = gemData.setNo(set);
@@ -801,7 +801,7 @@ function reserveOf(C, f) {
   const G = f.gear, P = C.profile || null, list = C.gems.length ? C.gems : gemsFor(C.build, C.phase, C.profile), hosted = C.gems.length ? (C.phase || {}).hosted : null;
   const used = P && (P.countTyped || isLast(C.build, C.phase)) ? P.count || 0 : 0; // the number in use that the damage figure counts
   const need = (tree) => {
-    const x = spiritNeed(list, { levels: C.gemLevels, level: C.level, counts: C.counts, used, profile: P, maximum: f.spirit || 0, hosted, quality: C.gemQuality, sum: (k) => lineSum(tree, G, k) });
+    const x = spiritNeed(list, { levels: C.gemLevels, level: C.level, counts: C.counts, used, profile: P, maximum: f.spirit || 0, hosted, quality: C.gemQuality, bound: (C.phase || {}).bound, monster: ((C.build || {}).settings || {}).minion, sum: (k) => lineSum(tree, G, k) });
     const each = lineSum(tree, G, 'totem_spirit'), totem = each && list.find(([s]) => skillName(s) && summons(gemData.skillOf(s))), typed = totem ? (C.counts || {})[totem[0]] || (P && P.kind === 'totem' && P.countTyped && P.count) || 0 : 0, n = typed || (P && P.kind === 'totem' && used) || 0;
     if (totem) { x.amount += each * (n || 1); x.further.push({ gem: totem[0], each, count: n || 1, typed: !!typed }); if (!n) x.each.push(totem[0]); }
     return x;
@@ -816,6 +816,12 @@ function reserveOf(C, f) {
 function spiritFor(C, names) {
   const has2 = new Set(names || []), all = C.gems.length ? C.gems : gemsFor(C.build, C.phase, C.profile), gems = all.filter(([s]) => has2.has(s));
   return gems.length ? reserveOf(Object.assign({}, C, { gems }), figures(C, C.equipped)).amount || 0 : 0;
+}
+
+// The Spirit of the character and the need of any gems with any number of minions, for src/minionPlan.js. total: the maximum for a cost in percent.
+function spiritCalc(C) {
+  const f = figures(C, C.equipped), none = { amount: 0, life: 0, rows: [], open: [], each: [], further: [] };
+  return { total: f.spirit, from: C.spirit != null ? 'panel' : 'estimate', need: (gems, counts, total) => (gems.length ? reserveOf(Object.assign({}, C, { gems, counts }), Object.assign({}, f, total == null ? null : { spirit: total })) : none) };
 }
 
 // The parts of the Spirit need, for the page: { rows: [{ name, amount, each, n: how often each counts, held: true when it counts for each skill in the gem, set: the weapon set it counts in }], quality: the need with 20% quality on
@@ -1063,4 +1069,4 @@ function readPanel(sheet, equipped, tree) {
   return out;
 }
 
-module.exports = { model, totals, spiritParts, spiritFor, isGranted, swap, inTreeOf, inSockets, withRadius, leastAttrs, wornReqs, lifePerStr, manaPerInt, poolsOf, gemsFor, figures, gearSums, itemSums, withPiece, readTree, solveAttrNodes, questRows, questTotals, questList, CAMPAIGN_LEVEL, attrNeeds, supportNeeds, mainSkill, hostsOf, shown, gemNeed, gemLevelAt, maxGemLevel, shareOf, andList, waived, uncounted, inUse, openNeed, openText, gemCopy, stageLevels, spiritNeed, spiritCost, spiritOpen, efficiencyOf, spiritPair, readPanel, linesOf, attrPct, reqsOf, sockets, qualityFactor, hasKeystone, stonesOf, isWeapon, listOf, GEMS, TAGS, RES_CAP, APS_MIN, apsDefault, ATTR_NAME, RES_NAME };
+module.exports = { model, totals, spiritParts, spiritFor, spiritCalc, isGranted, swap, inTreeOf, inSockets, withRadius, leastAttrs, wornReqs, lifePerStr, manaPerInt, poolsOf, gemsFor, figures, gearSums, itemSums, withPiece, readTree, solveAttrNodes, questRows, questTotals, questList, CAMPAIGN_LEVEL, attrNeeds, supportNeeds, mainSkill, hostsOf, shown, gemNeed, gemLevelAt, maxGemLevel, shareOf, andList, waived, uncounted, inUse, openNeed, openText, gemCopy, stageLevels, spiritNeed, spiritCost, spiritOpen, efficiencyOf, spiritPair, readPanel, linesOf, attrPct, reqsOf, sockets, qualityFactor, hasKeystone, stonesOf, isWeapon, listOf, GEMS, TAGS, RES_CAP, APS_MIN, apsDefault, ATTR_NAME, RES_NAME };

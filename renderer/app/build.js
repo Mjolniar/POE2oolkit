@@ -20,7 +20,7 @@ window.Pages.build = (() => {
   };
   const frame = (b, ctx) => (b.none ? '<section id="bdNone"></section>' : '<div class="subs"><div id="bdSubs" class="row"></div><div id="bdStage" class="row"></div></div><section id="bdFirst"></section>' + BODY[subOf(ctx)].replace('GEMS', gemParts(b)));
   // The gems to cut stand first while one is missing.
-  const gemParts = () => '<section id="bdGems"></section><section id="bdMissing"></section>';
+  const gemParts = () => '<section id="bdMinions"></section><section id="bdGems"></section><section id="bdMissing"></section>';
 
   // ---------- top ----------
   const subs = (ctx) => SUBS.map(([k, t]) => K.use('sub', t, { sub: k }, { cls: 'tab', more: ' aria-pressed="' + (k === subOf(ctx)) + '"' })).join('');
@@ -401,6 +401,12 @@ window.Pages.build = (() => {
   // The gem level of a skill for the level of the character, and the next one.
   const needList = (l) => l.map((x) => COLOUR[x.key] + ' ' + x.need).join(', '), under = (r) => !!r.aim && r.aim.fits != null && r.aim.fits < r.aim.level;
   const aimText = (r) => 'Gem level ' + r.aim.level + ' at character level ' + r.aim.at + (r.aim.needs.length ? ', ' + needList(r.aim.needs) : '') + '.' + (under(r) ? ' Your ' + r.aim.short.map((x) => COLOUR[x.key] + ' ' + x.have).join(' and ') + (r.aim.fits ? ' allows gem level ' + r.aim.fits + '.' : ' is under the need of gem level 1.') : '') + (r.aim.next ? ' Gem level ' + r.aim.next.level + ' from character level ' + r.aim.next.at + (r.aim.next.needs.length ? ', ' + needList(r.aim.next.needs) : '') + '.' : '');
+  // How many of this minion to have, or that there is no Spirit for the skill.
+  function numberLine(b, r) {
+    const x = ((b.gems.minions || {}).rows || []).find((m) => m.name === r.skill);
+    if (!x || x.why) return '';
+    return x.off ? K.line('Turn it off: ' + num(x.lack) + ' Spirit short.', 'warn') : x.minion ? K.line('Number: ' + x.count + (x.spirit ? ', ' + num(x.each) + ' Spirit each, ' + num(x.spirit) + ' in total.' : ', no Spirit.')) : '';
+  }
   function skillBox(b, r) {
     const g = b.gems, other = g.special.includes(r.skill), st = r.have || (other && !lacking(r)) ? 'have' : r.locked ? 'later' : lacking(r) ? 'short' : 'cut', level = r.own && r.own.level;
     const word = (x) => (x.st === 'short' ? needWord(x.s.fit) : x.st === 'later' ? 'from level ' + x.s.later : x.st === 'other' ? 'buy or find' : 'cut, level ' + (x.s.cut || 1) + '+');
@@ -411,7 +417,28 @@ window.Pages.build = (() => {
     return '<section class="skill' + (todo || stop ? '' : ' full') + '"><header><h3>' + K.esc(r.skill) + '</h3>' + (tag ? K.dim(tag) : '') + '<span class="grow"></span>' + (state ? '<span class="dim">' + K.esc(state) + '</span>' : '') + '<span class="' + (todo || stop ? 'warn' : 'good') + '">' + (todo ? todo + ' to place' : stop ? stop + (stop === 1 ? ' waits' : ' wait') : st === 'later' ? '' : 'Complete') + '</span></header>' +
       '<ul class="sockets">' + gemSpot({ big: true, name: r.skill, attr: r.attr, st, word: other && st === 'have' ? 'given' : st === 'later' ? 'later' : st === 'short' ? needWord(r.fit) : 'cut', given: other, type: 'gemOwned', values: { name: r.skill } }) + sups.map((x) => gemSpot(x.held ? { name: x.s.name, attr: x.s.attr, st: x.st, held: true, word: word(x), type: x.s.second ? 'gemHeld' : 'gemOwned', values: x.s.second ? { skill: r.skill, name: x.s.name } : { name: x.s.name } } : { name: x.s.name, attr: x.s.attr, st: x.st, word: word(x), type: 'gemSocket', values: { skill: r.skill, name: x.s.name } })).join('') +
       ideas.map((x) => gemSpot({ name: x.name, attr: x.attr, st: x.have ? 'have' : 'idea', word: 'suggested', type: 'gemIdea', values: { skill: r.skill, name: x.name } })).join('') +
-      EMPTY.repeat(r.inside && !sups.length ? 0 : Math.max(0, SOCKETS - sups.length - ideas.length)) + '</ul>' + (r.bind && r.bind.text ? K.line(r.bind.text) : '') + (r.aim ? K.line(aimText(r), under(r) ? 'warn' : 'dim') : '') + (held.length ? K.line('Put the skill gem' + (held.length === 1 ? '' : 's') + ' ' + held.map((x) => x.s.name).join(' and ') + ' in the sockets of ' + r.skill + '.' + held.filter((x) => x.s.second).map((x) => ' ' + x.s.name + ' has a gem of its own too, so it takes two gems.').join('')) : '') + open.map((x) => K.line('Suggested: ' + x.name + ', cut from level ' + x.cut + ' or higher. ' + x.why + '.', 'dim')).join('') + why.map((t) => K.line(t, 'warn')).join('') + ((r.other || []).length ? K.line('Seen in a socket: ' + r.other.map((n) => (n.length ? n[0].replace(/ [IVX]+$/, '') : 'a support that was not recognized')).join(', ') + '. The guide lists other supports for this skill.', 'warn') : '') + (r.gone || []).map((n) => K.line('The guide lists ' + n + ' here. The game no longer gives this gem, so the socket is free.')).join('') + (r.step ? K.line('Next: ' + r.step, 'good') : '') + '</section>';
+      EMPTY.repeat(r.inside && !sups.length ? 0 : Math.max(0, SOCKETS - sups.length - ideas.length)) + '</ul>' + numberLine(b, r) + (r.bind && r.bind.text ? K.line(r.bind.text) : '') + (r.aim ? K.line(aimText(r), under(r) ? 'warn' : 'dim') : '') + (held.length ? K.line('Put the skill gem' + (held.length === 1 ? '' : 's') + ' ' + held.map((x) => x.s.name).join(' and ') + ' in the sockets of ' + r.skill + '.' + held.filter((x) => x.s.second).map((x) => ' ' + x.s.name + ' has a gem of its own too, so it takes two gems.').join('')) : '') + open.map((x) => K.line('Suggested: ' + x.name + ', cut from level ' + x.cut + ' or higher. ' + x.why + '.', 'dim')).join('') + why.map((t) => K.line(t, 'warn')).join('') + ((r.other || []).length ? K.line('Seen in a socket: ' + r.other.map((n) => (n.length ? n[0].replace(/ [IVX]+$/, '') : 'a support that was not recognized')).join(', ') + '. The guide lists other supports for this skill.', 'warn') : '') + (r.gone || []).map((n) => K.line('The guide lists ' + n + ' here. The game no longer gives this gem, so the socket is free.')).join('') + (r.step ? K.line('Next: ' + r.step, 'good') : '') + '</section>';
+  }
+  // The number of each minion and the Spirit of the stage. M: planOf() of src/minionPlan.js.
+  const callName = (r) => (r.monster ? plain(r.name) + ': ' + r.monster : plain(r.name));
+  const WHY = { typed: 'your number', guide: 'from the guide', rest: 'gets the Spirit that is left', free: 'needs no Spirit' };
+  function minions(b) {
+    const M = b.gems.minions;
+    if (!M) return '';
+    const live = b.gear.live, all = Math.max(M.one, M.from === 'guide' ? M.total : 0), word = M.from === 'guide' ? 'the guide has ' + num(M.total) : num(M.total) + ' there' + (M.from === 'panel' ? '' : ', estimate');
+    const field = (r) => (live && r.minion ? K.field('wornSetting', 'value', r.from === 'typed' ? r.count : '', { kind: 'number', cls: 'short', values: { key: 'count:' + r.name }, hint: r.count == null ? '?' : r.count, label: 'Your number of ' + plain(r.name), title: 'Empty: the number of this table' }) : '');
+    const note = (r) => (r.why ? 'Spirit not known: set the monster on the Gear page' : r.off ? 'Off: ' + num(r.lack) + ' Spirit short' : [WHY[r.from] || '', r.item ? 'needs the item that grants it' : ''].filter(Boolean).join(', '));
+    const cells = (r) => [K.esc(callName(r)), r.off ? '<span class="warn">0</span>' : '<b>' + (r.count == null ? '?' : r.count) + '</b>', r.minion && r.each != null ? num(r.each) : '', r.spirit == null ? '?' : num(r.spirit), '<span class="' + (r.off || r.why ? 'warn' : 'dim') + '">' + K.esc(note(r)) + '</span>'].concat(live ? [field(r)] : []);
+    return K.head('Minions and Spirit', K.dim(M.from === 'guide' ? 'with the Spirit of the guide' : 'for the Spirit you have')) +
+      '<div class="brief"><b class="name">Use ' + num(M.used) + ' Spirit</b><span>' + K.esc(word) + '</span><span>' + num(M.free) + ' free</span></div>' +
+      K.table([['Skill'], ['Number'], ['Spirit each'], ['Spirit'], ['Note', 'dim']].concat(live ? [['Your number']] : []), M.rows.map((r) => ({ cells: cells(r) })), '', 'Minions and Spirit') +
+      (all > M.total ? K.line('One of each and every buff needs ' + num(M.one) + ' Spirit, ' + num(M.one - M.total) + ' more than there is.', 'warn') : '') +
+      (M.next && !M.rows.some((r) => r.off) ? K.line(num(M.next.lack) + ' more Spirit gives one more ' + callName(M.rows.find((r) => r.name === M.next.name)) + '.') : '') +
+      (M.fits.length ? K.line('The free Spirit holds one of these: ' + M.fits.map((x) => x.n + ' more ' + plain(x.name)).join(', or ') + '.') : '') +
+      (M.until ? K.line('Until the gem of ' + plain(M.main) + ' is ready: ' + M.until.map((r) => (r.minion ? r.count + ' ' : '') + callName(r)).join(', ') + '.') : '') +
+      (M.ahead ? K.line('Next stage, ' + M.ahead.name + ' from level ' + M.ahead.min + ': ' + num(M.ahead.need) + ' Spirit for one of each and every buff' + (M.ahead.guide ? ', the guide has ' + num(M.ahead.guide) : '') + '.', 'dim') : '') +
+      K.line('The number of each minion is set in the skills panel of the game, at the skill.', 'dim') +
+      (M.inUse != null && M.inUse !== M.used ? K.line('The last scan of the character panel read ' + num(M.inUse) + ' Spirit in use.', 'dim') : '');
   }
   function gems(b, ctx) {
     const g = b.gems, typed = g.rows.filter((r) => !g.special.includes(r.skill)), main = g.main && g.rows.find((r) => r.skill === g.main && !(r.own && r.own.level)); // main: the main skill with no known level
@@ -540,7 +567,7 @@ window.Pages.build = (() => {
     if (s === 'gear') return Object.assign(top, { bdCopied: copied(b, ctx), bdSum: figures(b, ctx), bdGear: gear(b, ctx), bdJewels: jewels(b, ctx), bdSquire: squire(b), bdTyped: typed(b) });
     if (s === 'flasks') return Object.assign(top, { bdCopied: copied(b, ctx), bdFlasks: flasks(b, ctx), bdGuideFlasks: guideFlasks(b), bdCharms: charms(b, ctx), bdSlots: slots(b, ctx) });
     if (s === 'play') return Object.assign(top, { bdKeys: keysPart(b, ctx), bdUse: usePart(b, ctx), bdPlayNote: b.note || b.tips.length ? K.head('Guide note') + K.line(b.note, 'note') + K.list(b.tips) : '' });
-    if (s === 'gems') return Object.assign(top, { bdPick: pick(b), bdMissing: missing(b, ctx), bdGems: gems(b, ctx), bdNext: next(b, ctx), bdVendor: vendor(b) });
+    if (s === 'gems') return Object.assign(top, { bdPick: pick(b), bdMissing: missing(b, ctx), bdMinions: minions(b), bdGems: gems(b, ctx), bdNext: next(b, ctx), bdVendor: vendor(b) });
     if (s === 'tree') return Object.assign(top, { bdNode: node(b, ctx), bdTree: tree(b, ctx) });
     if (s === 'asc') return Object.assign(top, { bdNode: node(b, ctx), bdAsc: asc(b) });
     return Object.assign(top, { bdSteps: steps(b, ctx), bdTotals: totals(b, ctx), bdChecks: checklist(b, ctx), bdNote: note(b, ctx), bdSession: session(b, ctx) });

@@ -36,6 +36,7 @@ const gemData = require('../gemData');
 const guideParts = require('../guideParts');
 const ascPlan = require('../ascPlan');
 const skillUse = require('../skillUse');
+const minionPlan = require('../minionPlan');
 const { rowPlace } = require('../character');
 
 const NEEDS = { home: ['home'], prices: ['prices'], craft: [], build: ['build'], atlas: [], settings: ['settings'] };
@@ -85,6 +86,16 @@ const CAP = 75;
 // note: how the range was made, the figures with the split of the guide as an assumption, the request for one scan, and the items that were seen
 //       with a sale note and still count
 // last: what the last scan of the panel read and did not use
+// The number of each minion and its Spirit for a stage (src/minionPlan.js). null without a minion that has a number. G: the gems of the stage.
+// until: the plan of the stage before, while the gem of the main minion is not in hand. ahead: { name, min, need, guide } the Spirit of the next stage: one of each, and the figure of the guide.
+function minionsOf(o, at, live, G) {
+  const C = ((o.gear || {}).needs || {}).ledger, L = (o.build || {}).phases || [], lv = (o.player || {}).level || 1;
+  const plan = (k, now) => { const ph = L[k]; return C && ph ? minionPlan.planOf(C, { phase: ph, live: now, counts: C.counts || {}, level: now ? lv : Math.max(ph.min || 1, Math.min(ph.max || 100, lv)) }) : null; };
+  const M = plan(at, live);
+  if (!M || !live) return M;
+  const row = M.main && ((G || {}).rows || []).find((r) => r.skill === M.main), before = row && !row.have ? plan(at - 1, true) : null, next = plan(at + 1, false);
+  return Object.assign(M, before && before.main !== M.main ? { until: before.rows.filter((r) => !r.off && r.count) } : null, next ? { ahead: { name: L[at + 1].name, min: L[at + 1].min, need: next.one, guide: next.from === 'guide' ? next.total : null } } : null);
+}
 function totalsOf(o) {
   const S = (o.gear && o.gear.summary) || {}, F = S.from || {}, R = steps.resOf(o), A = steps.attrsOf(o), order = ((o.gear || {}).plan || {}).order || [];
   const where = (start) => { const l = order.filter((x) => String(x.why || '').split('. ').some((t) => t.startsWith(start))).map((x) => x.label).slice(0, 2); return l.length ? ': ' + l.join(' or ') : ''; };
@@ -482,7 +493,7 @@ function sections(ctx) {
       // hint: the need without a typed figure
       typed: { need: p.attrNeed || {}, hint: Object.fromEntries(['str', 'dex', 'int'].map((k) => [k, attrs ? attrs[k].gems : (ph.attrs || {})[k] || 0])), extra: p.resExtra || {}, notes: ((o.gear || {}).summary || {}).typedNotes || [] },
       flaskPlan: o.flaskPlan ? Object.assign({}, o.flaskPlan, { guide: (o.flaskPlan.guide || {})[at] || [], rows: o.flaskPlan.rows.map((r) => Object.assign({}, r, placeInfo(p, r.slot))) }) : null,
-      gems: Object.assign(G, { next: steps.nextStage(o, at), pick: ctx.gemPick(i), scanKey: ctx.key('scan'), main: ledger.mainSkill(b, ph) || '', top: ledger.maxGemLevel(p.level), levels: gemLevels(G, p.level), vendor: (b.vendor || []).map((x) => ({ label: x.label, text: x.text })) }),
+      gems: Object.assign(G, { next: steps.nextStage(o, at), pick: ctx.gemPick(i), scanKey: ctx.key('scan'), main: ledger.mainSkill(b, ph) || '', top: ledger.maxGemLevel(p.level), levels: gemLevels(G, p.level), minions: minionsOf(o, at, at === live, G), vendor: (b.vendor || []).map((x) => ({ label: x.label, text: x.text })) }),
       play: skillUse.playOf({ idx: at, rowsAt: (k) => (k === at ? G : steps.gemsOf(o, k)).rows, main: (k) => ledger.mainSkill(b, b.phases[k]) || '', keys: ctx.gameKeys(), saved: p.skillKeys }),
       tree: T ? {
         points: (route && route.points) || null, used: T.used, size: T.size, taken: T.taken, route: route ? { next: route.next, steps: route.steps, refund: route.refund, nodes: route.nodes || [] } : null,
